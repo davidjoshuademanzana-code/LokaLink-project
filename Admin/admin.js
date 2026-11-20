@@ -1,5 +1,4 @@
 import { adminAuth as auth, adminDb as db, isFirebaseConfigured } from "../firebase.js";
-import { sendReadyForPickup } from "../brevo.js";
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 import { doc, getDoc, collection, query, where, orderBy, limit, onSnapshot, updateDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
@@ -293,24 +292,6 @@ $(function () {
       batch.update(doc(db, 'tracking', id), { stage: n });
       await batch.commit();
       toast(id + ' → ' + stages[n - 1].t);
-
-      // Send email when stage becomes "Ready for pickup" (stage 4)
-      if (n === 4) {
-        try {
-          var res = resOf(r);
-          // Get resident email from Firestore
-          var userSnap = await getDoc(doc(db, 'users', r.rid));
-          var email = userSnap.exists() ? userSnap.data().email : null;
-          if (email) {
-            await sendReadyForPickup({
-              toEmail: email,
-              toName: res.name,
-              refNumber: id,
-              service: r.service
-            });
-          }
-        } catch (e) { console.error('Ready for pickup email failed:', e); }
-      }
     } catch (err) {
       console.error('Update failed:', err);
       toast('Could not update the request. Please try again.');

@@ -1,5 +1,4 @@
 import { auth, db, isFirebaseConfigured } from "../firebase.js";
-import { sendRequestConfirmation } from "../brevo.js";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -222,15 +221,6 @@ $(function () {
         }
       }
       st.ref = ref; st.done = true; render();
-      // Send confirmation email with tracking number
-      try {
-        await sendRequestConfirmation({
-          toEmail: user.email,
-          toName: profile.name,
-          refNumber: ref,
-          service: services[st.sel].title
-        });
-      } catch (e) { console.error('Email notification failed:', e); }
     } catch (error) {
       console.error('Request submit error:', error);
       toast('Could not submit your request. Please try again.');

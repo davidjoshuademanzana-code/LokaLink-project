@@ -23,6 +23,3 @@ Thumbs.db
 # Firebase local files
 .firebase/
 firebase-debug.log
-
-# API keys - never commit these
-brevo.js
