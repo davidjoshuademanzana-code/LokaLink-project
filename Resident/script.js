@@ -1,4 +1,5 @@
 import { auth, db, isFirebaseConfigured } from "../firebase.js";
+import { initEmailJS } from "../emailjs.js";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -12,11 +13,17 @@ import {
   doc,
   setDoc,
   getDoc,
+  getDocs,
+  collection,
+  query,
+  where,
   serverTimestamp,
-  writeBatch
+  writeBatch,
+  updateDoc
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 $(function () {
+  initEmailJS();
   var arrow = '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
   var services = [
@@ -131,9 +138,11 @@ $(function () {
     if (st.done) {
       html = '<div class="done"><div class="tick"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div>' +
         '<h4>Request submitted</h4>' +
-        '<p>Your request for <b>' + esc(s.title) + '</b> is now with barangay personnel. You can follow its progress with the reference number below.</p>' +
-        '<div class="ref">' + st.ref + '</div><br>' +
-        '<button class="m-next" id="mTrack" style="margin:26px auto 0">Track my request ' + arrow + '</button></div>';
+        '<p>Your request for <b>' + esc(s.title) + '</b> is now with barangay personnel.</p>' +
+        '<div style="margin-top:20px"><p style="font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--muted);margin-bottom:8px">TRACKING NUMBER</p>' +
+        '<div class="ref">' + st.ref + '</div></div>' +
+        '<p style="font-size:13px;color:var(--muted);margin-top:16px">You can check the progress of your request in <b>My Requests</b>.</p>' +
+        '<button class="m-next" id="mViewRequests" style="margin:20px auto 0">View My Requests ' + arrow + '</button></div>';
     } else if (st.step === 1) {
       html = '<h4>Choose a service</h4><p class="sub">All listed barangay documents are free of charge.</p><div class="opts">';
       $.each(services, function (i, sv) {
@@ -202,6 +211,24 @@ $(function () {
     if (st.step < 3) { st.step++; render(); return; }
     var $btn = $(this).prop('disabled', true);
     try {
+      // Check if resident already has an active request for the same service
+      var activeSnap = await getDocs(query(
+        collection(db, 'requests'),
+        where('uid', '==', user.uid),
+        where('service', '==', services[st.sel].title)
+      ));
+      var hasActive = false;
+      activeSnap.forEach(function(d) {
+        var s = d.data().stage;
+        // Active = stages 1-4 only. Released(5), Disapproved(0), Cancelled(-1) are inactive.
+        if (s >= 1 && s <= 4) hasActive = true;
+      });
+      if (hasActive) {
+        toast('You already have an active request for ' + services[st.sel].title + '. Please wait until it is released or disapproved.');
+        $btn.prop('disabled', false);
+        return;
+      }
+
       var ref;
       for (var tries = 0; ; tries++) {
         ref = newRef();
@@ -212,12 +239,11 @@ $(function () {
             service: services[st.sel].title, purpose: st.purpose, extra: st.extra || '', stage: 1,
             createdAt: serverTimestamp(), updatedAt: serverTimestamp()
           });
-          // Public tracker copy: only the service name and status, never personal details.
           batch.set(doc(db, 'tracking', ref), { ref: ref, service: services[st.sel].title, stage: 1, createdAt: serverTimestamp() });
           await batch.commit();
           break;
         } catch (e) {
-          if (tries >= 2 || e.code !== 'permission-denied') throw e; // permission-denied here = reference already taken, retry
+          if (tries >= 2 || e.code !== 'permission-denied') throw e;
         }
       }
       st.ref = ref; st.done = true; render();
@@ -230,9 +256,9 @@ $(function () {
   $('#mBack').on('click', function () {
     if (st.step === 2) closeModal(); else { st.step--; render(); }
   });
-  $('#mBody').on('click', '#mTrack', function () {
+  $('#mBody').on('click', '#mViewRequests', function () {
     closeModal();
-    openTrack(st.ref);
+    openMyRequests();
   });
 
   // Close: X button, backdrop click, Esc
@@ -259,6 +285,363 @@ $(function () {
   $(document).on('click', '.btn-register, .to-register', function (e) { e.preventDefault(); openOvl('#registerModal'); $('#rgFirst').focus(); });
   $('.open-track').on('click', function (e) { e.preventDefault(); openTrack(''); });
   $('#rgBirth').attr('max', new Date().toISOString().split('T')[0]);
+
+  const SMS_API = 'https://lokalink-sms-33uikzyeb-davidjoshuademanzana-3629.vercel.app';
+  var phoneVerified = false;
+  var rgFormData = {};
+
+  function setRgStep(step) {
+    $('#rgStep1Ind, #rgStep2Ind, #rgStep3Ind').removeClass('active done');
+    if (step === 1) { $('#rgStep1Ind').addClass('active'); }
+    if (step === 2) { $('#rgStep1Ind').addClass('done'); $('#rgStep2Ind').addClass('active'); }
+    if (step === 3) { $('#rgStep1Ind, #rgStep2Ind').addClass('done'); $('#rgStep3Ind').addClass('active'); }
+  }
+
+  // Toggle Email/Phone
+  $('#rgUseEmail').on('click', function() {
+    $(this).addClass('active'); $('#rgUsePhone').removeClass('active');
+    $('#rgEmailSection').show(); $('#rgPhoneSection').hide();
+    phoneVerified = false;
+  });
+  $('#rgUsePhone').on('click', function() {
+    $(this).addClass('active'); $('#rgUseEmail').removeClass('active');
+    $('#rgPhoneSection').show(); $('#rgEmailSection').hide();
+  });
+
+  // Continue button — validate Step 1 then proceed
+  $('#rgNextBtn').on('click', async function() {
+    var usePhone = $('#rgUsePhone').hasClass('active');
+    var f = {
+      first:    $.trim($('#rgFirst').val()),
+      last:     $.trim($('#rgLast').val()),
+      precinct: $.trim($('#rgPrecinct').val()),
+      birth:    $('#rgBirth').val(),
+      sex:      $('#rgSex').val(),
+      address:  $.trim($('#rgAddress').val()),
+      email:    usePhone ? '' : $.trim($('#rgEmail').val()).toLowerCase(),
+      phone:    usePhone ? $.trim($('#rgPhone').val()) : '',
+      pass:     usePhone ? $('#rgPassPhone').val() : $('#rgPass').val(),
+      confirm:  usePhone ? $('#rgConfirmPhone').val() : $('#rgConfirm').val(),
+      usePhone: usePhone
+    };
+    var msg = '';
+    if (!f.first || !f.last)       msg = 'Enter your first and last name.';
+    else if (!f.precinct)          msg = 'Enter your precinct number.';
+    else if (!f.birth)             msg = 'Enter your birthday.';
+    else if (!f.sex)               msg = 'Select your sex.';
+    else if (!f.address)           msg = 'Enter your complete barangay address.';
+    else if (usePhone) {
+      if (!f.phone)                msg = 'Enter your mobile number.';
+      else if (!f.pass)            msg = 'Enter a password.';
+      else if (f.pass.length < 8)  msg = 'Password must be at least 8 characters.';
+      else if (f.pass !== f.confirm) msg = 'Passwords do not match.';
+    } else {
+      if (!f.email)                msg = 'Enter your email address.';
+      else if (!/^\S+@\S+\.\S+$/.test(f.email)) msg = 'Enter a valid email address.';
+      else if (!f.pass)            msg = 'Enter a password.';
+      else if (f.pass.length < 8)  msg = 'Password must be at least 8 characters.';
+      else if (f.pass !== f.confirm) msg = 'Passwords do not match.';
+    }
+    $('#rgErr').text(msg);
+    if (msg) return;
+
+    rgFormData = f;
+
+    if (usePhone) {
+      // Go to OTP page
+      var $btn = $(this).prop('disabled', true).text('Sending OTP...');
+      try {
+        var res = await fetch(SMS_API + '/api/send-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: f.phone })
+        });
+        var data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        $('#rgOtpDesc').text('We sent a 6-digit code to ' + f.phone + '. Enter it below.');
+        $('#rgPage1').hide();
+        $('#rgPage2').show();
+        $('#rgOtpErr').text('');
+        $('#rgOtp').val('').focus();
+        setRgStep(2);
+      } catch(e) {
+        $('#rgErr').text(e.message || 'Failed to send OTP. Try again.');
+      } finally {
+        $btn.prop('disabled', false).text('Continue');
+      }
+    } else {
+      // Email — directly create account
+      $btn = $(this).prop('disabled', true).text('Creating account...');
+      await createAccount(f);
+      $btn.prop('disabled', false).text('Continue');
+    }
+  });
+
+  // Verify OTP then create account
+  $('#rgVerifyOtp').on('click', async function() {
+    var otp = $.trim($('#rgOtp').val());
+    if (!otp || otp.length !== 6) return $('#rgOtpErr').text('Enter the 6-digit OTP.');
+    var $btn = $(this).prop('disabled', true).text('Verifying...');
+    $('#rgOtpErr').text('');
+    try {
+      var res = await fetch(SMS_API + '/api/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: rgFormData.phone, otp })
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      phoneVerified = true;
+      await createAccount(rgFormData);
+    } catch(e) {
+      $('#rgOtpErr').text(e.message || 'Invalid OTP. Try again.');
+      $btn.prop('disabled', false).text('Verify & Create Account');
+    }
+  });
+
+  // Resend OTP
+  $('#rgResendOtp').on('click', async function(e) {
+    e.preventDefault();
+    try {
+      var res = await fetch(SMS_API + '/api/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: rgFormData.phone })
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast('OTP resent to ' + rgFormData.phone);
+      $('#rgOtp').val('').focus();
+    } catch(e) {
+      $('#rgOtpErr').text(e.message || 'Failed to resend OTP.');
+    }
+  });
+
+  // Back to Step 1
+  $('#rgBackToStep1').on('click', function(e) {
+    e.preventDefault();
+    $('#rgPage2').hide();
+    $('#rgPage1').show();
+    setRgStep(1);
+  });
+
+  async function createAccount(f) {
+    if (!isFirebaseConfigured) { $('#rgErr').text('Firebase is not configured yet.'); return; }
+    try {
+      var loginEmail = f.usePhone ? f.phone.replace(/^0/, '') + '@phone.lokalink.com' : f.email;
+      var credential = await createUserWithEmailAndPassword(auth, loginEmail, f.pass);
+      var fullName = f.first + ' ' + f.last;
+      await updateProfile(credential.user, { displayName: fullName });
+      if (!f.usePhone) {
+        try { await sendEmailVerification(credential.user); } catch (e) { console.error('Verification email failed:', e); }
+      }
+      await setDoc(doc(db, "users", credential.user.uid), {
+        uid: credential.user.uid,
+        fullName: fullName,
+        firstName: f.first,
+        lastName: f.last,
+        email: f.usePhone ? '' : f.email,
+        phone: f.usePhone ? f.phone : '',
+        loginEmail: loginEmail,
+        precinct: f.precinct,
+        birthdate: f.birth,
+        sex: f.sex,
+        address: f.address,
+        role: "resident",
+        accountStatus: f.usePhone ? "pending_admin_verification" : "pending_verification",
+        isActive: true,
+        createdAt: serverTimestamp()
+      });
+      await loadResidentProfile(credential.user);
+      phoneVerified = false;
+      rgFormData = {};
+      setRgStep(3);
+
+      // Show success
+      $('#rgPage1, #rgPage2').hide();
+      $('#registerForm').append(
+        '<div class="done" id="rgSuccess" style="padding:10px 0 0">' +
+        '<div class="tick"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div>' +
+        '<h4>Account created!</h4>' +
+        '<p>Welcome to LokaLink, <b>' + esc(f.first) + '</b>!</p>' +
+        '<button class="btn-full rg-done" type="button" style="max-width:260px;margin:24px auto 0">Get started <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' +
+        '</div>'
+      );
+      $(document).off('click.firebaseRegister', '.rg-done').on('click.firebaseRegister', '.rg-done', function () {
+        $('#rgSuccess').remove();
+        $('#rgPage1').show();
+        $('#registerForm')[0].reset();
+        setRgStep(1);
+        closeOvl();
+        toast('Welcome to LokaLink, ' + f.first + '!');
+      });
+    } catch (error) {
+      console.error("Registration error:", error);
+      var message = 'Unable to create your account. Please try again.';
+      if (error.code === 'auth/email-already-in-use') message = 'An account with that ' + (f.usePhone ? 'phone number' : 'email') + ' already exists.';
+      else if (error.code === 'auth/weak-password') message = 'Password must be at least 8 characters.';
+      if (f.usePhone) $('#rgOtpErr').text(message);
+      else $('#rgErr').text(message);
+    }
+  }
+
+  // My Requests
+  $(document).on('click', '#myRequestsBtn', function (e) { e.preventDefault(); openMyRequests(); });
+
+  async function openMyRequests() {
+    if (!user) return;
+    openOvl('#myRequestsModal');
+    $('#myRequestsList').html('<p style="text-align:center;padding:30px;color:var(--muted)">Loading your requests…</p>');
+    try {
+      var snap = await getDocs(query(
+        collection(db, 'requests'),
+        where('uid', '==', user.uid)
+      ));
+      var reqs = [];
+      snap.forEach(function(d) { reqs.push({ id: d.id, ...d.data() }); });
+      reqs.sort(function(a, b) {
+        var da = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate() : new Date(0);
+        var db2 = b.createdAt && b.createdAt.toDate ? b.createdAt.toDate() : new Date(0);
+        return db2 - da;
+      });
+
+      if (!reqs.length) {
+        $('#myRequestsList').html('<div class="my-req-empty"><svg viewBox="0 0 24 24" style="font-size:40px;margin-bottom:12px;display:block;margin-left:auto;margin-right:auto"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>No requests yet.<br><small>Submit a request to see it here.</small></div>');
+        return;
+      }
+
+      var stageLabels = ['', 'Submitted', 'Under review', 'Approved', 'Ready for pickup', 'Released'];
+      var html = '';
+      $.each(reqs, function(_, r) {
+        var stage = r.stage;
+        var statusChip = '';
+        if (stage === -1) statusChip = '<span class="chip" style="background:#fde8e8;color:#b42318">Cancelled</span>';
+        else if (stage === 0) statusChip = '<span class="chip" style="background:#fde8e8;color:#b42318">Disapproved</span>';
+        else if (stage === 5) statusChip = '<span class="chip ok">Released</span>';
+        else if (stage === 4) statusChip = '<span class="chip ok">Ready for pickup</span>';
+        else if (stage === 3) statusChip = '<span class="chip info">Approved</span>';
+        else if (stage === 2) statusChip = '<span class="chip">Under review</span>';
+        else statusChip = '<span class="chip">Submitted</span>';
+
+        html += '<div class="my-req-item">';
+        html += '<div class="my-req-top"><div><div class="my-req-title">' + esc(r.service) + '</div><div class="my-req-ref">' + r.id + '</div></div>' + statusChip + '</div>';
+
+        // Timeline
+        if (stage === -1) {
+          html += '<div class="my-req-status-row cancelled"><svg viewBox="0 0 24 24" style="font-size:16px"><path d="M6 6l12 12M18 6 6 18"/></svg>You cancelled this request.</div>';
+        } else if (stage === 0) {
+          html += '<div class="my-req-status-row disapproved"><svg viewBox="0 0 24 24" style="font-size:16px"><path d="M6 6l12 12M18 6 6 18"/></svg>Disapproved' + (r.reason ? ': ' + esc(r.reason) : '') + '</div>';
+        } else {
+          html += '<div class="my-req-tl">';
+          for (var i = 1; i <= 5; i++) {
+            var cls = i < stage ? 'done' : (i === stage ? 'cur' : 'pend');
+            var dot = cls === 'done' ? '<svg viewBox="0 0 24 24" style="font-size:12px"><path d="m5 12 5 5L20 7"/></svg>' : i;
+            html += '<div class="my-req-tl-i ' + cls + '"><div class="my-req-tl-dot ' + cls + '">' + dot + '</div><span>' + stageLabels[i] + '</span></div>';
+          }
+          html += '</div>';
+        }
+
+        // Cancel button — only for stage 1
+        if (stage === 1) {
+          html += '<button class="my-req-cancel" data-cancel-req="' + r.id + '"><svg viewBox="0 0 24 24" style="font-size:13px"><path d="M6 6l12 12M18 6 6 18"/></svg>Cancel this request</button>';
+        }
+
+        html += '</div>';
+      });
+      $('#myRequestsList').html(html);
+
+      // Update badge
+      var activeCount = reqs.filter(function(r) { return r.stage >= 1 && r.stage <= 4; }).length;
+      if (activeCount > 0) {
+        $('#reqBadge').text(activeCount).prop('hidden', false);
+      } else {
+        $('#reqBadge').prop('hidden', true);
+      }
+    } catch (e) {
+      console.error('Load requests failed:', e);
+      $('#myRequestsList').html('<p style="text-align:center;padding:30px;color:#b42318">Could not load requests. Please try again.</p>');
+    }
+  }
+
+  // Cancel from My Requests
+  $(document).on('click', '[data-cancel-req]', async function () {
+    var refId = $(this).data('cancel-req');
+    if (!confirm('Are you sure you want to cancel this request?')) return;
+    try {
+      await updateDoc(doc(db, 'requests', refId), { stage: -1, updatedAt: serverTimestamp() });
+      await updateDoc(doc(db, 'tracking', refId), { stage: -1 });
+      toast('Request cancelled.');
+      openMyRequests(); // Refresh
+    } catch (e) {
+      console.error('Cancel failed:', e);
+      toast('Could not cancel. Please try again.');
+    }
+  });
+
+  // My Profile
+  $(document).on('click', '#myProfileBtn', function(e) { e.preventDefault(); openMyProfile(); });
+
+  async function openMyProfile() {
+    if (!user) return;
+    openOvl('#myProfileModal');
+    try {
+      var snap = await getDoc(doc(db, 'users', user.uid));
+      var d = snap.exists() ? snap.data() : {};
+      $('#pfFirst').val(d.firstName || '');
+      $('#pfLast').val(d.lastName || '');
+      $('#pfPrecinct').val(d.precinct || '');
+      $('#pfBirth').val(d.birthdate || '');
+      $('#pfSex').val(d.sex || '');
+      $('#pfAddress').val(d.address || '');
+      $('#pfEmail').val(d.email || user.email || '');
+      $('#pfErr, #pfMsg').text('');
+    } catch (e) {
+      console.error('Load profile failed:', e);
+    }
+  }
+
+  $('#profileForm').on('submit', async function(e) {
+    e.preventDefault();
+    var first = $.trim($('#pfFirst').val());
+    var last = $.trim($('#pfLast').val());
+    var precinct = $.trim($('#pfPrecinct').val());
+    var birth = $('#pfBirth').val();
+    var sex = $('#pfSex').val();
+    var address = $.trim($('#pfAddress').val());
+    var msg = '';
+
+    if (!first || !last) msg = 'Enter your first and last name.';
+    else if (!precinct) msg = 'Enter your precinct number.';
+    else if (!birth) msg = 'Enter your birthday.';
+    else if (!sex) msg = 'Select your sex.';
+    else if (!address) msg = 'Enter your address.';
+
+    $('#pfErr').text(msg);
+    if (msg) return;
+
+    var $btn = $(this).find('[type="submit"]').prop('disabled', true);
+    try {
+      var fullName = first + ' ' + last;
+      await updateDoc(doc(db, 'users', user.uid), {
+        firstName: first, lastName: last, fullName: fullName,
+        precinct: precinct, birthdate: birth, sex: sex, address: address
+      });
+      await updateProfile(auth.currentUser, { displayName: fullName });
+      // Update local profile
+      profile.name = fullName;
+      profile.precinct = precinct;
+      profile.address = address;
+      $('#userAv').text(initials(fullName));
+      $('#userName').text(fullName.split(' ')[0]);
+      $('#pfMsg').text('Profile updated successfully!');
+      toast('Profile updated!');
+    } catch (e) {
+      console.error('Update profile failed:', e);
+      $('#pfErr').text('Could not update profile. Please try again.');
+    } finally {
+      $btn.prop('disabled', false);
+    }
+  });
 
   // Tracker
   var stages = [
@@ -350,6 +733,15 @@ $(function () {
       address: data.address || '',
       role: data.role || 'resident'
     });
+
+    // Update active requests badge
+    try {
+      var snap = await getDocs(query(collection(db, 'requests'), where('uid', '==', firebaseUser.uid)));
+      var activeCount = 0;
+      snap.forEach(function(d) { var s = d.data().stage; if (s >= 1 && s <= 4) activeCount++; });
+      if (activeCount > 0) $('#reqBadge').text(activeCount).prop('hidden', false);
+      else $('#reqBadge').prop('hidden', true);
+    } catch(e) { console.error('Badge count failed:', e); }
   }
 
   onAuthStateChanged(auth, async function (firebaseUser) {
@@ -442,10 +834,10 @@ $(function () {
     try {
       const credential = await signInWithEmailAndPassword(auth, email, pass);
 
-      // Check role before allowing login
+      // Block admin account from resident portal
       const profileSnap = await getDoc(doc(db, "users", credential.user.uid));
       const role = profileSnap.exists() ? profileSnap.data().role : 'resident';
-      if (role === 'admin') {
+      if (role === 'admin' || email === 'admin@lokalink.com') {
         await signOut(auth);
         $('#siErr').text('Admin accounts must log in via the Admin portal.');
         return;
@@ -470,98 +862,7 @@ $(function () {
     }
   });
 
-  // Register the resident in Firebase Authentication, then save their profile in Firestore.
-  $('#registerForm').on('submit', async function (e) {
-    e.preventDefault();
-    var form = this;
-    var f = {
-      first:    $.trim($('#rgFirst').val()),
-      last:     $.trim($('#rgLast').val()),
-      precinct: $.trim($('#rgPrecinct').val()),
-      birth:    $('#rgBirth').val(),
-      sex:      $('#rgSex').val(),
-      address:  $.trim($('#rgAddress').val()),
-      email:    $.trim($('#rgEmail').val()).toLowerCase(),
-      pass:     $('#rgPass').val(),
-      confirm:  $('#rgConfirm').val()
-    }, msg = '';
-
-    if (!f.first || !f.last)       msg = 'Enter your first and last name.';
-    else if (!f.precinct)          msg = 'Enter your precinct number.';
-    else if (!f.birth)             msg = 'Enter your birthday.';
-    else if (!f.sex)               msg = 'Select your sex.';
-    else if (!f.address)           msg = 'Enter your complete barangay address.';
-    else if (!f.email)             msg = 'Enter your email address.';
-    else if (!/^\S+@\S+\.\S+$/.test(f.email)) msg = 'Enter a valid email address.';
-    else if (!f.pass)              msg = 'Enter a password.';
-    else if (f.pass.length < 8)    msg = 'Password must be at least 8 characters.';
-    else if (f.pass !== f.confirm) msg = 'Passwords do not match. Please re-enter.';
-
-    if (!msg && !isFirebaseConfigured) msg = 'Firebase is not configured yet. Add your project settings to firebase.js.';
-    $('#rgErr').text(msg);
-    if (msg) return;
-
-    var $submit = $(form).find('[type="submit"]').first();
-    $submit.prop('disabled', true);
-    $('#rgErr').text('');
-
-    try {
-      const credential = await createUserWithEmailAndPassword(auth, f.email, f.pass);
-      const fullName = f.first + ' ' + f.last;
-
-      await updateProfile(credential.user, { displayName: fullName });
-      try { await sendEmailVerification(credential.user); } catch (e) { console.error('Verification email failed:', e); }
-
-      await setDoc(doc(db, "users", credential.user.uid), {
-        uid: credential.user.uid,
-        fullName: fullName,
-        firstName: f.first,
-        lastName: f.last,
-        email: f.email,
-        precinct: f.precinct,
-        birthdate: f.birth,
-        sex: f.sex,
-        address: f.address,
-        role: "resident",
-        accountStatus: "pending_verification",
-        isActive: true,
-        createdAt: serverTimestamp()
-      });
-
-      await loadResidentProfile(credential.user);
-      form.reset();
-
-      var $form = $(form);
-      $form.hide();
-      var $success = $('<div class="done" style="padding:10px 0 0">' +
-        '<div class="tick"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div>' +
-        '<h4>Account created!</h4>' +
-        '<p>Welcome to LokaLink, <b>' + esc(f.first) + '</b>. Your resident profile has been saved.</p>' +
-        '<button class="btn-full rg-done" type="button" style="max-width:260px;margin:24px auto 0">Get started ' +
-          '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' +
-        '</div>');
-      $form.parent().append($success);
-
-      $(document).off('click.firebaseRegister', '.rg-done').on('click.firebaseRegister', '.rg-done', function () {
-        $success.remove();
-        $form.show();
-        closeOvl();
-        toast('Welcome to LokaLink, ' + f.first + '!');
-      });
-    } catch (error) {
-      console.error("Registration error:", error);
-      var message = 'Unable to create your account. Please try again.';
-      if (error.code === 'auth/email-already-in-use') message = 'An account with that email already exists. Try signing in instead.';
-      else if (error.code === 'auth/invalid-email') message = 'Enter a valid email address.';
-      else if (error.code === 'auth/weak-password') message = 'Your password is too weak. Use at least 8 characters.';
-      else if (error.code === 'permission-denied' || error.code === 'firestore/permission-denied') {
-        message = 'Your account was created, but Firestore blocked the profile save. Check your Firestore security rules.';
-      }
-      $('#rgErr').text(message);
-    } finally {
-      $submit.prop('disabled', false);
-    }
-  });
+  // Registration handled by rgNextBtn and createAccount function above
 
   // Smooth scroll for in-page links
   $('a[href^="#"]').not('[href="#"]').on('click', function (e) {
