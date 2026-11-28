@@ -23,8 +23,19 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 $(function () {
+  // Password show/hide toggle
+  $(document).on('click', '.pw-toggle', function() {
+    var target = $(this).data('target');
+    var $input = $('#' + target);
+    var isPassword = $input.attr('type') === 'password';
+    $input.attr('type', isPassword ? 'text' : 'password');
+    $(this).find('svg').html(isPassword
+      ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>'
+      : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>');
+  });
+
   initEmailJS();
-  var arrow = '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  var arrow = '';
 
   var services = [
     { title: 'Barangay Clearance', desc: 'For employment, IDs, banking, and legal transactions.', cls: 'c-green',
@@ -56,7 +67,7 @@ $(function () {
         '<span class="num">' + n + '</span>' +
         '<div class="ico ' + s.cls + '"><svg viewBox="0 0 24 24">' + s.icon + '</svg></div>' +
         '<h3>' + s.title + '</h3><p>' + s.desc + '</p>' +
-        '<div class="foot"><a href="#" class="apply">Apply ' + arrow + '</a></div>' +
+        '<div class="foot"><a href="#" class="apply">Apply </a></div>' +
       '</article>'
     );
   });
@@ -121,7 +132,10 @@ $(function () {
   function canContinue() {
     var m = meta[st.sel];
     if (st.step === 1) return st.sel !== null;
-    if (st.step === 2) return !!st.purpose && (!m.extra || $.trim(st.extra) !== '');
+    if (st.step === 2) {
+      var isOther = st.purpose && st.purpose.toLowerCase().indexOf('other') !== -1;
+      return !!st.purpose && (!m.extra || $.trim(st.extra) !== '') && (!isOther || $.trim(st.otherPurpose || '') !== '');
+    }
     return st.agree;
   }
   function refreshNext() { $('#mNext').prop('disabled', !canContinue()); }
@@ -142,7 +156,7 @@ $(function () {
         '<div style="margin-top:20px"><p style="font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--muted);margin-bottom:8px">TRACKING NUMBER</p>' +
         '<div class="ref">' + st.ref + '</div></div>' +
         '<p style="font-size:13px;color:var(--muted);margin-top:16px">You can check the progress of your request in <b>My Requests</b>.</p>' +
-        '<button class="m-next" id="mViewRequests" style="margin:20px auto 0">View My Requests ' + arrow + '</button></div>';
+        '<button class="m-next" id="mViewRequests" style="margin:20px auto 0">View My Requests </button></div>';
     } else if (st.step === 1) {
       html = '<h4>Choose a service</h4><p class="sub">All listed barangay documents are free of charge.</p><div class="opts">';
       $.each(services, function (i, sv) {
@@ -163,6 +177,10 @@ $(function () {
         html += '<option' + (p === st.purpose ? ' selected' : '') + '>' + p + '</option>';
       });
       html += '</select></div>';
+      html += '<div class="field" id="fOtherWrap" style="display:' + (st.purpose && st.purpose.toLowerCase().indexOf('other') !== -1 ? 'block' : 'none') + '">' +
+        '<label>Please specify</label>' +
+        '<textarea id="fOtherPurpose" placeholder="Describe your purpose..." style="height:80px">' + (st.otherPurpose || '') + '</textarea>' +
+        '</div>';
     } else {
       html = '<h4>Review your request</h4><p class="sub">Please confirm that these details are correct before submitting.</p><div class="summary">' +
         '<div><b>Document</b>' + esc(s.title) + '</div>' +
@@ -196,7 +214,14 @@ $(function () {
     refreshNext();
   });
   // Step 2 / 3 inputs
-  $('#mBody').on('change', '#fPurpose', function () { st.purpose = $(this).val(); refreshNext(); });
+  $('#mBody').on('change', '#fPurpose', function () {
+    st.purpose = $(this).val();
+    var isOther = st.purpose.toLowerCase().indexOf('other') !== -1;
+    $('#fOtherWrap').toggle(isOther);
+    if (!isOther) st.otherPurpose = '';
+    refreshNext();
+  });
+  $('#mBody').on('input', '#fOtherPurpose', function () { st.otherPurpose = $(this).val(); refreshNext(); });
   $('#mBody').on('input', '#fExtra', function () { st.extra = $(this).val(); refreshNext(); });
   $('#mBody').on('change', '#fAgree', function () { st.agree = this.checked; refreshNext(); });
 
@@ -236,7 +261,7 @@ $(function () {
           var batch = writeBatch(db);
           batch.set(doc(db, 'requests', ref), {
             ref: ref, uid: user.uid, residentName: profile.name, precinct: profile.precinct, address: profile.address,
-            service: services[st.sel].title, purpose: st.purpose, extra: st.extra || '', stage: 1,
+            service: services[st.sel].title, purpose: (st.purpose.toLowerCase().indexOf('other') !== -1 && st.otherPurpose) ? st.otherPurpose : st.purpose, extra: st.extra || '', stage: 1,
             createdAt: serverTimestamp(), updatedAt: serverTimestamp()
           });
           batch.set(doc(db, 'tracking', ref), { ref: ref, service: services[st.sel].title, stage: 1, createdAt: serverTimestamp() });
@@ -344,6 +369,28 @@ $(function () {
     }
     $('#rgErr').text(msg);
     if (msg) return;
+
+    // Validate against masterlist
+    var $btn = $('#rgNextBtn').prop('disabled', true).text('Checking records...');
+    try {
+      var masterSnap = await getDocs(query(
+        collection(db, 'masterlist'),
+        where('firstName', '==', f.first.toUpperCase()),
+        where('lastName', '==', f.last.toUpperCase()),
+        where('precinct', '==', f.precinct.toUpperCase())
+      ));
+      if (masterSnap.empty) {
+        $('#rgErr').text('Your name or precinct number were not found in the Barangay San Jose voter records. Please check your details or contact the barangay office.');
+        $btn.prop('disabled', false).text('Continue');
+        return;
+      }
+    } catch (e) {
+      console.error('Masterlist check failed:', e);
+      $('#rgErr').text('Could not verify your details. Please try again.');
+      $btn.prop('disabled', false).text('Continue');
+      return;
+    }
+    $btn.prop('disabled', false).text('Continue');
 
     rgFormData = f;
 
@@ -457,18 +504,77 @@ $(function () {
       rgFormData = {};
       setRgStep(3);
 
+      // Hide close button until photo is uploaded
+      $('.ovl-close, #registerModal .m-close').hide();
+      $(document).off('keydown.regblock').on('keydown.regblock', function(e) { if (e.key === 'Escape') e.stopImmediatePropagation(); });
+
       // Show success
       $('#rgPage1, #rgPage2').hide();
       $('#registerForm').append(
         '<div class="done" id="rgSuccess" style="padding:10px 0 0">' +
         '<div class="tick"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div>' +
         '<h4>Account created!</h4>' +
-        '<p>Welcome to LokaLink, <b>' + esc(f.first) + '</b>!</p>' +
-        '<button class="btn-full rg-done" type="button" style="max-width:260px;margin:24px auto 0">Get started <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' +
+        '<p>Welcome to LokaLink, <b>' + esc(f.first) + '</b>! Please upload a valid ID photo for verification.</p>' +
+        '<div style="margin-top:24px">' +
+        '<p style="font-size:11.5px;font-weight:700;color:#4a5a51;margin-bottom:12px;letter-spacing:.04em">UPLOAD YOUR PHOTO</p>' +
+        '<div id="rgPhotoPreview" style="width:100px;height:100px;border-radius:50%;border:3px dashed var(--line);background:var(--bg);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;overflow:hidden;cursor:pointer;transition:.2s" onclick="document.getElementById(\'rgPhoto\').click()">' +
+        '<div style="text-align:center;color:var(--muted)">' +
+        '<svg viewBox="0 0 24 24" style="font-size:28px;display:block;margin:0 auto 4px"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' +
+        '<span style="font-size:10px;font-weight:600">Click to upload</span>' +
+        '</div></div>' +
+        '<input type="file" id="rgPhoto" accept="image/*" style="display:none">' +
+        '<p style="text-align:center;font-size:11.5px;color:var(--muted);margin-bottom:4px">Valid ID or clear selfie photo</p>' +
+        '<div class="err" id="rgPhotoErr" style="text-align:center"></div>' +
+        '</div>' +
+        '<button class="btn-full rg-done" type="button" style="max-width:260px;margin:24px auto 0">Get started </button>' +
         '</div>'
       );
-      $(document).off('click.firebaseRegister', '.rg-done').on('click.firebaseRegister', '.rg-done', function () {
+
+      // Preview photo
+      $(document).on('change', '#rgPhoto', function() {
+        var file = this.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function(e) {
+          $('#rgPhotoPreview').html('<img src="' + e.target.result + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">');
+          $('#rgPhotoPreview').css('border', '3px solid var(--green-700)');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      $(document).off('click.firebaseRegister', '.rg-done').on('click.firebaseRegister', '.rg-done', async function () {
+        var file = $('#rgPhoto')[0] && $('#rgPhoto')[0].files[0];
+        if (!file) {
+          $('#rgPhotoErr').text('Please upload a photo before proceeding.');
+          return;
+        }
+        var $btn = $(this).prop('disabled', true).text('Uploading photo...');
+        try {
+          var formData = new FormData();
+          formData.append('file', file);
+          formData.append('upload_preset', 'lokalink_profiles');
+          formData.append('folder', 'lokalink/profiles');
+          var res = await fetch('https://api.cloudinary.com/v1_1/osdb0krz/image/upload', {
+            method: 'POST',
+            body: formData
+          });
+          var data = await res.json();
+          if (data.secure_url) {
+            await updateDoc(doc(db, 'users', credential.user.uid), {
+              photoURL: data.secure_url
+            });
+          } else {
+            throw new Error('Upload failed');
+          }
+        } catch (e) {
+          console.error('Photo upload failed:', e);
+          $('#rgPhotoErr').text('Photo upload failed, please try again.');
+          $btn.prop('disabled', false).text('Get started');
+          return;
+        }
         $('#rgSuccess').remove();
+        $('.ovl-close, #registerModal .m-close').show();
+        $(document).off('keydown.regblock');
         $('#rgPage1').show();
         $('#registerForm')[0].reset();
         setRgStep(1);
@@ -594,53 +700,55 @@ $(function () {
       $('#pfSex').val(d.sex || '');
       $('#pfAddress').val(d.address || '');
       $('#pfEmail').val(d.email || user.email || '');
+
+      // Show photo
+      if (d.photoURL) {
+        $('#pfPhotoPreview').html('<img src="' + d.photoURL + '" style="width:100px;height:100px;object-fit:cover;border-radius:50%;border:3px solid var(--green-700);display:block;margin:0 auto 10px">');
+      } else {
+        $('#pfPhotoPreview').html('<div style="width:100px;height:100px;border-radius:50%;background:var(--green-100);display:grid;place-items:center;margin:0 auto 10px;font-size:36px;color:var(--green-700)"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></div>');
+      }
+
       $('#pfErr, #pfMsg').text('');
     } catch (e) {
       console.error('Load profile failed:', e);
     }
   }
 
-  $('#profileForm').on('submit', async function(e) {
-    e.preventDefault();
-    var first = $.trim($('#pfFirst').val());
-    var last = $.trim($('#pfLast').val());
-    var precinct = $.trim($('#pfPrecinct').val());
-    var birth = $('#pfBirth').val();
-    var sex = $('#pfSex').val();
-    var address = $.trim($('#pfAddress').val());
-    var msg = '';
-
-    if (!first || !last) msg = 'Enter your first and last name.';
-    else if (!precinct) msg = 'Enter your precinct number.';
-    else if (!birth) msg = 'Enter your birthday.';
-    else if (!sex) msg = 'Select your sex.';
-    else if (!address) msg = 'Enter your address.';
-
-    $('#pfErr').text(msg);
-    if (msg) return;
-
-    var $btn = $(this).find('[type="submit"]').prop('disabled', true);
+  // Upload new photo from My Profile
+  $(document).on('change', '#pfPhotoInput', async function() {
+    var file = this.files[0];
+    if (!file) return;
+    var $btn = $('#pfUploadBtn').prop('disabled', true).text('Uploading...');
     try {
-      var fullName = first + ' ' + last;
-      await updateDoc(doc(db, 'users', user.uid), {
-        firstName: first, lastName: last, fullName: fullName,
-        precinct: precinct, birthdate: birth, sex: sex, address: address
+      var formData = new FormData();
+      formData.append('file', file);
+      formData.append('upload_preset', 'lokalink_profiles');
+      formData.append('folder', 'lokalink/profiles');
+      var res = await fetch('https://api.cloudinary.com/v1_1/osdb0krz/image/upload', {
+        method: 'POST',
+        body: formData
       });
-      await updateProfile(auth.currentUser, { displayName: fullName });
-      // Update local profile
-      profile.name = fullName;
-      profile.precinct = precinct;
-      profile.address = address;
-      $('#userAv').text(initials(fullName));
-      $('#userName').text(fullName.split(' ')[0]);
-      $('#pfMsg').text('Profile updated successfully!');
-      toast('Profile updated!');
+      var data = await res.json();
+      if (data.secure_url) {
+        await updateDoc(doc(db, 'users', user.uid), { photoURL: data.secure_url });
+        $('#pfPhotoPreview').html('<img src="' + data.secure_url + '" style="width:100px;height:100px;object-fit:cover;border-radius:50%;border:3px solid var(--green-700);display:block;margin:0 auto 10px">');
+        toast('Photo updated!');
+      }
     } catch (e) {
-      console.error('Update profile failed:', e);
-      $('#pfErr').text('Could not update profile. Please try again.');
+      console.error('Photo upload failed:', e);
+      toast('Photo upload failed. Please try again.');
     } finally {
-      $btn.prop('disabled', false);
+      $btn.prop('disabled', false).text('Change photo');
     }
+  });
+
+  // Make all profile fields read-only
+  $('#pfFirst, #pfLast, #pfPrecinct, #pfBirth, #pfSex, #pfAddress').prop('readonly', true).css({'opacity': '.6', 'cursor': 'not-allowed'});
+  $('#pfSex').prop('disabled', true);
+  $('#profileForm [type="submit"]').hide();
+
+  $('#profileForm').on('submit', function(e) {
+    e.preventDefault();
   });
 
   // Tracker
@@ -716,8 +824,14 @@ $(function () {
     profile.address = u && u.address ? u.address : '';
 
     $('#header').toggleClass('logged-in', !!u);
-    $('#userAv').text(u ? initials(profile.name) : '');
-    $('#userName').text(u ? profile.name.split(' ')[0] : '');
+
+    if (u && u.photoURL) {
+      $('#userAv').html('<img src="' + u.photoURL + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">').hide();
+    } else {
+      $('#userAv').html(u ? initials(profile.name) : '').hide();
+    }
+
+    $('#userName').text(u ? profile.name.split(' ')[0] : '').hide();
   }
 
   async function loadResidentProfile(firebaseUser) {
@@ -725,12 +839,20 @@ $(function () {
     const profileSnap = await getDoc(profileRef);
     const data = profileSnap.exists() ? profileSnap.data() : {};
 
+    // Block disabled accounts
+    if (data.accountStatus === 'disabled') {
+      await signOut(auth);
+      toast('Your account has been disabled. Please contact the barangay office.');
+      return;
+    }
+
     setUser({
       uid: firebaseUser.uid,
       email: firebaseUser.email || '',
       name: data.fullName || firebaseUser.displayName || (firebaseUser.email || 'Resident').split('@')[0],
       precinct: data.precinct || '',
       address: data.address || '',
+      photoURL: data.photoURL || '',
       role: data.role || 'resident'
     });
 

@@ -26,7 +26,7 @@ a{text-decoration:none;color:inherit}
 button{font-family:inherit;cursor:pointer;border:0;background:none}
 svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .brand{display:flex;align-items:center;gap:12px;justify-self:start}
-.brand-icon{width:44px;height:44px;border-radius:12px;background:var(--green-700);color:#fff;display:grid;place-items:center;font-size:22px;box-shadow:0 4px 10px rgba(22,101,52,.3)}
+.brand-icon{width:44px;height:44px;border-radius:12px;background:transparent;color:#fff;display:grid;place-items:center;font-size:22px;}
 .brand-name{font-size:21px;font-weight:700;letter-spacing:-.03em;line-height:1}
 .brand-name span{color:var(--gold)}
 .brand-sub{font-size:9.5px;font-weight:600;letter-spacing:.2em;color:var(--muted);margin-top:5px}
@@ -58,9 +58,13 @@ svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-lin
 .field input::placeholder{color:#9aa79f;font-weight:500}
 .btn-full{width:100%;height:52px;border-radius:999px;background:var(--green-700);color:#fff;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:24px;transition:.2s}
 .btn-full:hover{background:var(--green-800)}
+.pw-wrap{position:relative}
+.pw-wrap input{padding-right:46px!important}
+.pw-toggle{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;color:var(--muted);font-size:17px;padding:4px;display:flex;align-items:center}
+.pw-toggle:hover{color:var(--green-700)}
 .err{color:#b42318;font-size:12px;font-weight:500;margin-top:14px}
 .err:empty{display:none}
-.chip{background:#fbeaa6;color:#7a5a00;font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:8px 12px;border-radius:999px;text-transform:uppercase}
+.chip{background:#fbeaa6;color:#7a5a00;font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:8px 12px;border-radius:999px;text-transform:uppercase;white-space:nowrap}
 .chip.ok{background:#cdeed7;color:#0c5a2c}
 .tl{margin-top:30px}
 .tl-i{display:flex;gap:16px;position:relative;padding-bottom:28px}
