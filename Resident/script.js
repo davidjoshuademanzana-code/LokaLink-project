@@ -298,6 +298,7 @@ $(function () {
     $('body').css('overflow', 'hidden');
   }
   function closeOvl() {
+    $('.ovl-close').blur();
     $('.ovl').removeClass('open').attr('aria-hidden', 'true');
     if (!$('#modal').hasClass('open')) $('body').css('overflow', '');
   }
@@ -309,9 +310,35 @@ $(function () {
   $(document).on('click', '.signin, .to-signin', function (e) { e.preventDefault(); openOvl('#signinModal'); $('#siEmail').focus(); });
   $(document).on('click', '.btn-register, .to-register', function (e) { e.preventDefault(); openOvl('#registerModal'); $('#rgFirst').focus(); });
   $('.open-track').on('click', function (e) { e.preventDefault(); openTrack(''); });
+  $('.open-track').on('click', function (e) { e.preventDefault(); openTrack(''); });
   $('#rgBirth').attr('max', new Date().toISOString().split('T')[0]);
 
-  const SMS_API = 'https://lokalink-sms-33uikzyeb-davidjoshuademanzana-3629.vercel.app';
+  // Clear error styling on input
+  $('.field input, .field select, .field textarea, #rgOtp').on('input change', function() {
+    $(this).removeClass('error');
+  });
+  // Also clear error styling on date input change
+  $('#rgBirth').on('change', function() {
+    $('#rgBirth').removeClass('error');
+  });
+
+  // Clear error messages on modal open
+  $(document).on('click', '.signin, .to-signin', function() {
+    $('#siErr').text('').removeAttr('style');
+    $('#siEmail, #siPass').removeClass('error');
+  });
+  $(document).on('click', '.btn-register, .to-register', function() {
+    $('#rgErr').text('').removeAttr('style');
+    $('.field input, .field select').removeClass('error');
+  });
+  $(document).on('click', '.to-forgot', function() {
+    $('#fpErr, #fpMsg').text('').removeAttr('style');
+    $('#fpEmail').removeClass('error');
+  });
+
+  const TEXTBEE_API_KEY = 'txb_qZcDmVE21zOSF3pfjIDfPe35gLcOm2FA';
+  const TEXTBEE_DEVICE_ID = '6b0909a7db872db1aeda47ac';
+  const otpStore = {};
   var phoneVerified = false;
   var rgFormData = {};
 
@@ -367,8 +394,46 @@ $(function () {
       else if (f.pass.length < 8)  msg = 'Password must be at least 8 characters.';
       else if (f.pass !== f.confirm) msg = 'Passwords do not match.';
     }
-    $('#rgErr').text(msg);
-    if (msg) return;
+    
+    // Age validation - must be 18 or older
+    if (!msg && f.birth) {
+      var birthDate = new Date(f.birth);
+      var today = new Date();
+      var age = today.getFullYear() - birthDate.getFullYear();
+      var monthDiff = today.getMonth() - birthDate.getMonth();
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+      }
+      if (age < 18) {
+        msg = 'You must be at least 18 years old to register.';
+      }
+    }
+    $('#rgErr').text(msg).attr('style', 'color: #b42318 !important;');
+    $('.field input, .field select').removeClass('error');
+    if (msg) {
+      if (!f.first) $('#rgFirst').addClass('error');
+      if (!f.last) $('#rgLast').addClass('error');
+      if (!f.precinct) $('#rgPrecinct').addClass('error');
+      if (!f.birth) $('#rgBirth').addClass('error');
+      if (!f.sex) $('#rgSex').addClass('error');
+      if (!f.address) $('#rgAddress').addClass('error');
+      // Highlight birthday field for age validation error
+      if (f.birth && msg === 'You must be at least 18 years old to register.') {
+        $('#rgBirth').addClass('error');
+      }
+      if (usePhone) {
+        if (!f.phone) $('#rgPhone').addClass('error');
+        if (!f.pass) $('#rgPassPhone').addClass('error');
+        if (f.pass.length < 8) $('#rgPassPhone').addClass('error');
+        if (f.pass !== f.confirm) $('#rgConfirmPhone').addClass('error');
+      } else {
+        if (!f.email || !/^\S+@\S+\.\S+$/.test(f.email)) $('#rgEmail').addClass('error');
+        if (!f.pass) $('#rgPass').addClass('error');
+        if (f.pass.length < 8) $('#rgPass').addClass('error');
+        if (f.pass !== f.confirm) $('#rgConfirm').addClass('error');
+      }
+      return;
+    }
 
     // Validate against masterlist
     var $btn = $('#rgNextBtn').prop('disabled', true).text('Checking records...');
@@ -380,13 +445,15 @@ $(function () {
         where('precinct', '==', f.precinct.toUpperCase())
       ));
       if (masterSnap.empty) {
-        $('#rgErr').text('Your name or precinct number were not found in the Barangay San Jose voter records. Please check your details or contact the barangay office.');
+        $('#rgErr').text('Your name or precinct number were not found in the Barangay San Jose voter records. Please check your details or contact the barangay office.').attr('style', 'color: #b42318 !important;');
+        $('#rgFirst, #rgLast, #rgPrecinct').addClass('error');
         $btn.prop('disabled', false).text('Continue');
         return;
       }
+      $('#rgFirst, #rgLast, #rgPrecinct').removeClass('error');
     } catch (e) {
       console.error('Masterlist check failed:', e);
-      $('#rgErr').text('Could not verify your details. Please try again.');
+      $('#rgErr').text('Could not verify your details. Please try again.').attr('style', 'color: #b42318 !important;');
       $btn.prop('disabled', false).text('Continue');
       return;
     }
@@ -395,24 +462,44 @@ $(function () {
     rgFormData = f;
 
     if (usePhone) {
+      // Generate OTP client-side
+      var generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+      otpStore[f.phone] = { otp: generatedOtp, expires: Date.now() + 10 * 60 * 1000 };
+
       // Go to OTP page
       var $btn = $(this).prop('disabled', true).text('Sending OTP...');
       try {
-        var res = await fetch(SMS_API + '/api/send-otp', {
+        // Format phone number with country code if needed
+        var phoneToSend = f.phone;
+        if (phoneToSend.startsWith('09')) {
+          phoneToSend = '+63' + phoneToSend.substring(1);
+        }
+
+        var res = await fetch('https://api.textbee.dev/api/v1/gateway/devices/' + TEXTBEE_DEVICE_ID + '/send-sms', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone: f.phone })
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': TEXTBEE_API_KEY
+          },
+          body: JSON.stringify({
+            recipients: [phoneToSend],
+            message: 'Your LokaLink verification code is: ' + generatedOtp + '. Valid for 10 minutes.'
+          })
         });
-        var data = await res.json();
-        if (!res.ok) throw new Error(data.error);
+        if (!res.ok) {
+          var errorData = await res.json();
+          console.error('TextBee error:', errorData);
+          throw new Error(errorData.message || errorData.error || 'Failed to send OTP');
+        }
         $('#rgOtpDesc').text('We sent a 6-digit code to ' + f.phone + '. Enter it below.');
         $('#rgPage1').hide();
         $('#rgPage2').show();
-        $('#rgOtpErr').text('');
+        $('#rgOtpErr').text('').removeAttr('style');
         $('#rgOtp').val('').focus();
         setRgStep(2);
       } catch(e) {
-        $('#rgErr').text(e.message || 'Failed to send OTP. Try again.');
+        console.error('SMS send error:', e);
+        $('#rgErr').text(e.message || 'Failed to send OTP. Try again.').attr('style', 'color: #b42318 !important;');
       } finally {
         $btn.prop('disabled', false).text('Continue');
       }
@@ -427,21 +514,26 @@ $(function () {
   // Verify OTP then create account
   $('#rgVerifyOtp').on('click', async function() {
     var otp = $.trim($('#rgOtp').val());
-    if (!otp || otp.length !== 6) return $('#rgOtpErr').text('Enter the 6-digit OTP.');
+    $('#rgOtp').removeClass('error');
+    if (!otp || otp.length !== 6) {
+      $('#rgOtpErr').text('Enter the 6-digit OTP.').attr('style', 'color: #b42318 !important;');
+      $('#rgOtp').addClass('error');
+      return;
+    }
     var $btn = $(this).prop('disabled', true).text('Verifying...');
-    $('#rgOtpErr').text('');
+    $('#rgOtpErr').text('').removeAttr('style');
     try {
-      var res = await fetch(SMS_API + '/api/verify-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: rgFormData.phone, otp })
-      });
-      var data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      // Verify OTP client-side
+      var stored = otpStore[rgFormData.phone];
+      if (!stored) throw new Error('No OTP found. Please request a new one.');
+      if (Date.now() > stored.expires) throw new Error('OTP has expired. Please request a new one.');
+      if (otp !== stored.otp) throw new Error('Invalid OTP. Try again.');
+      delete otpStore[rgFormData.phone];
       phoneVerified = true;
       await createAccount(rgFormData);
     } catch(e) {
-      $('#rgOtpErr').text(e.message || 'Invalid OTP. Try again.');
+      $('#rgOtpErr').text(e.message || 'Invalid OTP. Try again.').attr('style', 'color: #b42318 !important;');
+      $('#rgOtp').addClass('error');
       $btn.prop('disabled', false).text('Verify & Create Account');
     }
   });
@@ -450,17 +542,34 @@ $(function () {
   $('#rgResendOtp').on('click', async function(e) {
     e.preventDefault();
     try {
-      var res = await fetch(SMS_API + '/api/send-otp', {
+      // Format phone number with country code if needed
+      var phoneToSend = rgFormData.phone;
+      if (phoneToSend.startsWith('09')) {
+        phoneToSend = '+63' + phoneToSend.substring(1);
+      }
+
+      var res = await fetch('https://api.textbee.dev/api/v1/gateway/devices/' + TEXTBEE_DEVICE_ID + '/send-sms', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: rgFormData.phone })
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': TEXTBEE_API_KEY
+        },
+        body: JSON.stringify({
+          recipients: [phoneToSend],
+          message: 'Your LokaLink verification code is: ' + otpStore[rgFormData.phone].otp + '. Valid for 10 minutes.'
+        })
       });
-      var data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) {
+        var errorData = await res.json();
+        console.error('TextBee error:', errorData);
+        throw new Error(errorData.message || errorData.error || 'Failed to resend OTP');
+      }
+      otpStore[rgFormData.phone].expires = Date.now() + 10 * 60 * 1000;
       toast('OTP resent to ' + rgFormData.phone);
       $('#rgOtp').val('').focus();
     } catch(e) {
-      $('#rgOtpErr').text(e.message || 'Failed to resend OTP.');
+      console.error('SMS resend error:', e);
+      $('#rgOtpErr').text(e.message || 'Failed to resend OTP.').attr('style', 'color: #b42318 !important;');
     }
   });
 
@@ -473,7 +582,7 @@ $(function () {
   });
 
   async function createAccount(f) {
-    if (!isFirebaseConfigured) { $('#rgErr').text('Firebase is not configured yet.'); return; }
+    if (!isFirebaseConfigured) { $('#rgErr').text('Firebase is not configured yet.').attr('style', 'color: #b42318 !important;'); return; }
     try {
       var loginEmail = f.usePhone ? f.phone.replace(/^0/, '') + '@phone.lokalink.com' : f.email;
       var credential = await createUserWithEmailAndPassword(auth, loginEmail, f.pass);
@@ -586,8 +695,14 @@ $(function () {
       var message = 'Unable to create your account. Please try again.';
       if (error.code === 'auth/email-already-in-use') message = 'An account with that ' + (f.usePhone ? 'phone number' : 'email') + ' already exists.';
       else if (error.code === 'auth/weak-password') message = 'Password must be at least 8 characters.';
-      if (f.usePhone) $('#rgOtpErr').text(message);
-      else $('#rgErr').text(message);
+      if (f.usePhone) {
+        $('#rgOtpErr').text(message).attr('style', 'color: #b42318 !important;');
+        $('#rgOtp').addClass('error');
+      } else {
+        $('#rgErr').text(message).attr('style', 'color: #b42318 !important;');
+        if (error.code === 'auth/email-already-in-use') $('#rgEmail').addClass('error');
+        else if (error.code === 'auth/weak-password') $('#rgPass').addClass('error');
+      }
     }
   }
 
@@ -699,7 +814,19 @@ $(function () {
       $('#pfBirth').val(d.birthdate || '');
       $('#pfSex').val(d.sex || '');
       $('#pfAddress').val(d.address || '');
-      $('#pfEmail').val(d.email || user.email || '');
+      
+      // Display email or phone number (whichever was registered)
+      if (d.email) {
+        $('#pfEmail').val(d.email);
+      } else if (d.phone) {
+        $('#pfEmail').val(d.phone);
+      } else if (user.email && user.email.endsWith('@phone.lokalink.com')) {
+        // Extract phone number from the login email format
+        var phoneNum = user.email.replace('@phone.lokalink.com', '');
+        $('#pfEmail').val('0' + phoneNum);
+      } else {
+        $('#pfEmail').val(user.email || '');
+      }
 
       // Show photo
       if (d.photoURL) {
@@ -743,7 +870,7 @@ $(function () {
   });
 
   // Make all profile fields read-only
-  $('#pfFirst, #pfLast, #pfPrecinct, #pfBirth, #pfSex, #pfAddress').prop('readonly', true).css({'opacity': '.6', 'cursor': 'not-allowed'});
+  $('#pfFirst, #pfLast, #pfPrecinct, #pfBirth, #pfSex, #pfAddress, #pfEmail').prop('readonly', true).css({'opacity': '.6', 'cursor': 'not-allowed'});
   $('#pfSex').prop('disabled', true);
   $('#profileForm [type="submit"]').hide();
 
@@ -912,8 +1039,10 @@ $(function () {
     var email = $.trim($('#fpEmail').val()).toLowerCase();
     $('#fpErr').text('');
     $('#fpMsg').text('');
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
-      $('#fpErr').text('Enter a valid email address.');
+    $('#fpEmail').removeClass('error');
+    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+      $('#fpErr').text('Enter a valid email address.').attr('style', 'color: #b42318 !important;');
+      $('#fpEmail').addClass('error');
       return;
     }
     if (!isFirebaseConfigured) { $('#fpErr').text('Firebase is not configured yet. Add your project settings to firebase.js.'); return; }
@@ -928,7 +1057,8 @@ $(function () {
       console.error("Password reset error:", error);
       $('#fpErr').text(error.code === 'auth/invalid-email'
         ? 'Enter a valid email address.'
-        : 'Unable to send the reset email. Please check the address and try again.');
+        : 'Unable to send the reset email. Please check the address and try again.').attr('style', 'color: #b42318 !important;');
+      if (error.code === 'auth/invalid-email') $('#fpEmail').addClass('error');
       $btn.prop('disabled', false).text('Send reset link');
     }
   });
@@ -942,26 +1072,51 @@ $(function () {
   // Sign in with Firebase Authentication.
   $('#signinForm').on('submit', async function (e) {
     e.preventDefault();
-    var email = $.trim($('#siEmail').val()).toLowerCase();
+    var input = $.trim($('#siEmail').val()).toLowerCase();
     var pass = $('#siPass').val();
 
-    if (!/^\S+@\S+\.\S+$/.test(email)) return $('#siErr').text('Enter a valid email address.');
-    if (!pass) return $('#siErr').text('Enter your password.');
+    // Determine if input is email or phone number
+    var isEmail = /^\S+@\S+\.\S+$/.test(input);
+    var isPhone = /^0\d{9,10}$/.test(input); // Philippine mobile format
+    
+    var loginEmail = input;
+    if (isPhone) {
+      // Convert phone number to the same format used during registration
+      loginEmail = input.replace(/^0/, '') + '@phone.lokalink.com';
+    }
+
+    if (!input) {
+      $('#siErr').text('Enter your email or phone number.').attr('style', 'color: #b42318 !important;');
+      $('#siEmail').addClass('error');
+      return;
+    }
+    if (!isEmail && !isPhone) {
+      $('#siErr').text('Enter a valid email address or phone number.').attr('style', 'color: #b42318 !important;');
+      $('#siEmail').addClass('error');
+      return;
+    }
+    if (!pass) {
+      $('#siErr').text('Enter your password.').attr('style', 'color: #b42318 !important;');
+      $('#siPass').addClass('error');
+      return;
+    }
     if (!isFirebaseConfigured) return $('#siErr').text('Firebase is not configured yet. Add your project settings to firebase.js.');
 
     var $submit = $(this).find('[type="submit"]').first();
     $submit.prop('disabled', true);
-    $('#siErr').text('');
+    $('#siErr').text('').removeAttr('style');
+    $('#siEmail, #siPass').removeClass('error');
 
     try {
-      const credential = await signInWithEmailAndPassword(auth, email, pass);
+      const credential = await signInWithEmailAndPassword(auth, loginEmail, pass);
 
       // Block admin account from resident portal
       const profileSnap = await getDoc(doc(db, "users", credential.user.uid));
       const role = profileSnap.exists() ? profileSnap.data().role : 'resident';
-      if (role === 'admin' || email === 'admin@lokalink.com') {
+      if (role === 'admin' || loginEmail === 'admin@lokalink.com') {
         await signOut(auth);
-        $('#siErr').text('Admin accounts must log in via the Admin portal.');
+        $('#siErr').text('Admin accounts must log in via the Admin portal.').attr('style', 'color: #b42318 !important;');
+        $('#siEmail').addClass('error');
         return;
       }
 
@@ -971,14 +1126,15 @@ $(function () {
       toast('Welcome back, ' + profile.name.split(' ')[0] + '!');
     } catch (error) {
       console.error("Sign-in error:", error);
-      var message = 'Unable to sign in. Please check your email and password.';
+      var message = 'Unable to sign in. Please check your email/phone number and password.';
       if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential' ||
           error.code === 'auth/wrong-password') {
-        message = 'Incorrect email or password.';
+        message = 'Incorrect email/phone number or password.';
+        $('#siEmail, #siPass').addClass('error');
       } else if (error.code === 'auth/too-many-requests') {
         message = 'Too many attempts. Please try again later.';
       }
-      $('#siErr').text(message);
+      $('#siErr').text(message).attr('style', 'color: #b42318 !important;');
     } finally {
       $submit.prop('disabled', false);
     }

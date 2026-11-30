@@ -26,6 +26,11 @@ service cloud.firestore {
       allow write: if request.auth != null;
     }
 
+    // Masterlist collection (public read for registration verification)
+    match /masterlist/{docId} {
+      allow read: if true;
+    }
+
     // Announcements
     match /announcements/{docId} {
       allow read: if true;

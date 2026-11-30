@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/logo.png">
-<link rel="stylesheet" href="/Resident/style.css?v=2">
+<link rel="stylesheet" href="/Resident/style.css?v=6">
 </head>
 <body>
 
@@ -144,7 +144,7 @@
       <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <form class="auth-body" id="signinForm" novalidate>
-      <div class="field"><label for="siEmail">Email address</label><input id="siEmail" type="email" autocomplete="email"></div>
+      <div class="field"><label for="siEmail">Email address or Phone number</label><input id="siEmail" type="text" autocomplete="username" placeholder="your@email.com or 09XXXXXXXXX"></div>
       <div class="field"><label for="siPass">Password</label><div class="pw-wrap"><input id="siPass" type="password" autocomplete="current-password"><button type="button" class="pw-toggle" data-target="siPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><a href="#" class="forgot to-forgot">Forgot password?</a></div>
       <div class="err" id="siErr"></div>
       <button class="btn-full" type="submit" style="margin-top:18px">Sign In </button>
@@ -323,7 +323,7 @@
           </div>
         </div>
         <div class="field"><label>Complete Barangay San Jose address</label><textarea id="pfAddress"></textarea></div>
-        <div class="field"><label>Email address</label><input id="pfEmail" type="email" readonly style="opacity:.6;cursor:not-allowed"></div>
+        <div class="field"><label>Email address / Phone number</label><input id="pfEmail" type="text" readonly style="opacity:.6;cursor:not-allowed"></div>
         <div class="err" id="pfErr"></div>
         <div class="ok-msg" id="pfMsg"></div>
         <button class="btn-full" type="submit" style="margin-top:18px">
@@ -337,6 +337,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-<script type="module" src="/Resident/script.js"></script>
+<script type="module" src="/Resident/script.js?v=12"></script>
 </body>
 </html>

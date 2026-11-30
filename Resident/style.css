@@ -133,6 +133,7 @@ svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-lin
 .field input,.field select{width:100%;height:46px;padding:0 15px;border:1px solid var(--line);border-radius:14px;background:var(--bg);font:600 13.5px 'Inter',sans-serif;color:var(--green-900);outline:none;transition:.2s}
 .field input[readonly]{cursor:default}
 .field input:not([readonly]):focus,.field select:focus{border:2px solid var(--green-700);padding:0 14px;background:#fff}
+.field input.error,.field select.error,.field textarea.error{border-color:#b42318;background:#fff7f6}
 .summary{margin-top:22px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .summary div{display:flex;padding:0 16px;height:41px;align-items:center;font-size:12px;font-weight:600}
 .summary div+div{border-top:1px solid var(--line)}
@@ -171,6 +172,7 @@ svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-lin
 .pw-wrap input{padding-right:46px!important}
 .pw-toggle{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;color:var(--muted);font-size:17px;padding:4px;display:flex;align-items:center}
 .pw-toggle:hover{color:var(--green-700)}
+.err{color:#b42318!important;font-size:12.5px;margin-top:8px}
 .err:empty{display:none}
 .hint{font-size:10.5px;color:var(--muted);margin-top:8px}
 .divider{height:1px;background:var(--line);margin:22px 0 0}
@@ -196,7 +198,19 @@ svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-lin
 .tl-i h5{font-size:14.5px;font-weight:700;letter-spacing:-.01em;margin-top:2px}
 .tl-i p{font-size:11.5px;color:var(--muted);margin-top:6px}
 .tl-i.pend h5,.tl-i.pend p{color:#9aa79f}
-@media(max-width:560px){.auth-body{padding:24px 20px}.t-search{flex-direction:column}}
+@media(max-width:560px){
+  .auth-body{padding:24px 20px}
+  .t-search{flex-direction:column}
+  .dialog.w620,.dialog.w660{max-width:100%;margin:0 10px}
+  .m-head{padding:18px 20px}
+  .m-head h3{font-size:18px}
+  .auth-body{padding:24px 20px 20px}
+  .field{margin-top:16px}
+  .field label{font-size:11px}
+  .field input,.field select,.field textarea{height:44px;font-size:14px}
+  .btn-full{height:48px;font-size:15px;margin-top:20px}
+  .m-close{width:32px;height:32px;font-size:14px}
+}
 
 /* Logged-in header */
 .user-box{display:none;align-items:center;gap:8px}
@@ -257,6 +271,34 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   .signin{font-size:14px}
   .btn-register{padding:12px 14px;font-size:14px}
   .footer .container{flex-direction:column;justify-content:center;gap:6px;height:90px}
+  
+  /* Modal improvements for mobile */
+  .ovl{padding:10px}
+  .dialog{border-radius:20px;max-height:97vh}
+  .dialog.w620,.dialog.w660{max-width:100%;margin:0}
+  .m-head{padding:16px 18px}
+  .m-head h3{font-size:18px}
+  .auth-body{padding:20px 18px 18px;max-height:calc(97vh - 70px)}
+  .field{margin-top:14px}
+  .field label{font-size:11px}
+  .field input,.field select,.field textarea{height:44px;font-size:14px;padding:0 12px}
+  .field textarea{height:70px;padding:10px 12px}
+  .btn-full{height:48px;font-size:15px;margin-top:18px}
+  .m-close{width:32px;height:32px;font-size:14px}
+  .row2{grid-template-columns:1fr;gap:12px}
+  .rg-steps{flex-wrap:wrap;gap:8px}
+  .rg-step{font-size:11px}
+  .m-step{font-size:9px}
+  .alt{font-size:12px}
+  
+  /* Header mobile improvements */
+  .header{height:60px}
+  .header .container{padding:0 16px}
+  .brand-icon{width:36px;height:36px;font-size:18px}
+  .brand-name{font-size:17px}
+  .brand-sub{font-size:8px;margin-top:4px}
+  .btn-register{padding:10px 14px;font-size:13px}
+  .btn-register svg{display:none}
 }
 
 /* My Requests list */
