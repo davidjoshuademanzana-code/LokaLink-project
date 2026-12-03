@@ -12,7 +12,11 @@ const auth = getAuth();
 const db = getFirestore();
 
 const app = express();
-app.use(cors());
+app.use(cors({
+  origin: ['https://lokalink-project.web.app', 'https://lokalink---san-jose.web.app', 'http://localhost:5000', 'http://127.0.0.1:5000'],
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type']
+}));
 app.use(express.json());
 
 app.post('/api/reset-password', async (req, res) => {
