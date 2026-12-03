@@ -218,10 +218,11 @@ svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-lin
 .logged-in .signin,.logged-in .btn-register{display:none}
 .avatar{width:38px;height:38px;border-radius:50%;background:var(--green-700);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;flex-shrink:0}
 .user-name{font-size:14px;font-weight:600;color:var(--green-900)}
-.btn-my-requests,.btn-my-profile{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--green-800);background:var(--green-100);border:1px solid #c8dece;transition:.2s;position:relative;flex-shrink:0;cursor:pointer;white-space:nowrap}
-.btn-my-requests:hover,.btn-my-profile:hover{background:#cfe5d4}
-.btn-my-requests svg,.btn-my-profile svg{font-size:15px;flex-shrink:0}
-.req-badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;border-radius:999px;background:#b42318;color:#fff;font-size:9px;font-weight:800;display:grid;place-items:center;padding:0 3px;border:2px solid #fff}
+.btn-my-requests,.btn-my-profile,.btn-notifications{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--green-800);background:var(--green-100);border:1px solid #c8dece;transition:.2s;position:relative;flex-shrink:0;cursor:pointer;white-space:nowrap}
+.btn-my-requests:hover,.btn-my-profile:hover,.btn-notifications:hover{background:#cfe5d4}
+.btn-my-requests svg,.btn-my-profile svg,.btn-notifications svg{font-size:15px;flex-shrink:0}
+.req-badge,.notif-badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;border-radius:999px;background:#b42318;color:#fff;font-size:9px;font-weight:800;display:grid;place-items:center;padding:0 3px;border:2px solid #fff}
+.req-badge[hidden],.notif-badge[hidden]{display:none}
 .btn-logout{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--green-800);font-weight:600;font-size:13.5px;transition:.2s;flex-shrink:0;white-space:nowrap}
 .btn-logout:hover{border-color:#e2b4ae;color:#b42318;background:#fff7f6}
 .forgot{display:block;text-align:right;margin-top:10px;font-size:12px;font-weight:600;color:var(--green-700)}
@@ -328,4 +329,6 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .my-req-cancel:hover{background:#fde8e8}
 .my-req-empty{text-align:center;padding:48px 20px;color:var(--muted)}
 .my-req-empty svg{font-size:36px;margin-bottom:12px;opacity:.4}
+.notif-item{padding:14px;border-radius:12px;margin-bottom:10px;border:1px solid var(--line);transition:.2s}
+.notif-item:hover{border-color:var(--green-300)}
 .chip.info{background:#d9e8fb;color:#1c4d8f}

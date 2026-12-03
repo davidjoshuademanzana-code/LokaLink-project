@@ -17,6 +17,7 @@ import {
   collection,
   query,
   where,
+  orderBy,
   serverTimestamp,
   writeBatch,
   updateDoc
@@ -111,7 +112,9 @@ $(function () {
   function openModal(i) {
     if (!user) { toast('Please sign in or register to request a document.'); openOvl('#signinModal'); return; }
     if (user.role === 'admin') { toast('Admin accounts cannot request documents. Please use the Admin portal.'); return; }
-    if (!auth.currentUser.emailVerified) {
+    // Skip email verification for phone users
+    var isPhoneUser = auth.currentUser.email && auth.currentUser.email.endsWith('@phone.lokalink.com');
+    if (!isPhoneUser && !auth.currentUser.emailVerified) {
       auth.currentUser.reload().then(function () { return auth.currentUser.getIdToken(true); }).then(function () {
         if (auth.currentUser.emailVerified) openModal(i);
         else toast('Please verify your email first. We sent a link to ' + auth.currentUser.email + '.');
@@ -121,11 +124,11 @@ $(function () {
     // Always start at step 2 (details) since the service is already chosen from the card
     st = { step: 2, sel: (i !== null && i !== undefined) ? i : 0, purpose: '', extra: '', agree: false, done: false };
     render();
-    $('#modal').addClass('open').attr('aria-hidden', 'false');
+    $('#modal').addClass('open').attr('aria-hidden', 'false').removeAttr('inert');
     $('body').css('overflow', 'hidden');
   }
   function closeModal() {
-    $('#modal').removeClass('open').attr('aria-hidden', 'true');
+    $('#modal').removeClass('open').attr('aria-hidden', 'true').attr('inert', '');
     $('body').css('overflow', '');
   }
 
@@ -272,6 +275,9 @@ $(function () {
         }
       }
       st.ref = ref; st.done = true; render();
+
+      // Add in-app notification
+      await addNotification(user.uid, 'Request Submitted', 'Your request for ' + services[st.sel].title + ' has been submitted. Tracking number: ' + ref, ref);
     } catch (error) {
       console.error('Request submit error:', error);
       toast('Could not submit your request. Please try again.');
@@ -341,6 +347,41 @@ $(function () {
   const otpStore = {};
   var phoneVerified = false;
   var rgFormData = {};
+
+  async function sendSMS(phone, message) {
+    try {
+      var formatted = phone.replace(/\s+/g, '').replace(/-/g, '');
+      if (formatted.startsWith('09')) formatted = '+63' + formatted.slice(1);
+      else if (formatted.startsWith('9') && formatted.length === 10) formatted = '+63' + formatted;
+
+      var res = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': TEXTBEE_API_KEY },
+        body: JSON.stringify({ recipients: [formatted], message: message, deviceId: TEXTBEE_DEVICE_ID })
+      });
+      if (!res.ok) console.error('SMS send failed:', await res.json());
+      else console.log('SMS sent to', formatted);
+    } catch(e) {
+      console.error('SMS error:', e);
+    }
+  }
+
+  async function addNotification(userId, title, message, requestId) {
+    try {
+      console.log('Adding notification:', { userId, title, message, requestId });
+      await setDoc(doc(db, 'notifications', userId + '_' + Date.now()), {
+        userId: userId,
+        title: title,
+        message: message,
+        requestId: requestId || null,
+        read: false,
+        createdAt: serverTimestamp()
+      });
+      console.log('Notification added successfully');
+    } catch(e) {
+      console.error('Failed to add notification:', e);
+    }
+  }
 
   function setRgStep(step) {
     $('#rgStep1Ind, #rgStep2Ind, #rgStep3Ind').removeClass('active done');
@@ -719,6 +760,94 @@ $(function () {
   // My Requests
   $(document).on('click', '#myRequestsBtn', function (e) { e.preventDefault(); openMyRequests(); });
 
+  // Notifications
+  $(document).on('click', '#notificationsBtn', function (e) { e.preventDefault(); openNotifications(); });
+
+  async function openNotifications() {
+    if (!user) return;
+    openOvl('#notificationsModal');
+    $('#notificationsList').html('<p style="text-align:center;padding:30px;color:var(--muted)">Loading notifications…</p>');
+    try {
+      var snap = await getDocs(query(
+        collection(db, 'notifications'),
+        where('userId', '==', user.uid)
+      ));
+      var notifs = [];
+      snap.forEach(function(d) { notifs.push({ id: d.id, ...d.data() }); });
+
+      // Sort by createdAt client-side
+      notifs.sort(function(a, b) {
+        var da = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate() : new Date(0);
+        var db2 = b.createdAt && b.createdAt.toDate ? b.createdAt.toDate() : new Date(0);
+        return db2 - da;
+      });
+
+      if (!notifs.length) {
+        $('#notificationsList').html('<div style="text-align:center;padding:40px;color:var(--muted)"><svg viewBox="0 0 24 24" style="font-size:40px;margin-bottom:12px;display:block;margin-left:auto;margin-right:auto;opacity:.5"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>No notifications yet.<br><small>You\'ll see updates here.</small></div>');
+        return;
+      }
+
+      var html = '';
+      $.each(notifs, function (_, n) {
+        var time = n.createdAt && n.createdAt.toDate ? n.createdAt.toDate().toLocaleString() : '';
+        var unreadClass = n.read ? '' : ' style="background:#f0f7f2"';
+        html += '<div class="notif-item"' + unreadClass + ' data-id="' + n.id + '">';
+        html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">';
+        html += '<strong style="font-size:14px;color:var(--green-900)">' + esc(n.title) + '</strong>';
+        html += '<small style="color:var(--muted);font-size:11px">' + time + '</small>';
+        html += '</div>';
+        html += '<p style="font-size:13px;color:var(--green-800);margin:0">' + esc(n.message) + '</p>';
+        if (n.requestId) {
+          html += '<a href="#" style="display:inline-block;margin-top:8px;font-size:12px;color:var(--link);text-decoration:none" data-track="' + n.requestId + '">View Request →</a>';
+        }
+        html += '</div>';
+      });
+      $('#notificationsList').html(html);
+    } catch(e) {
+      console.error('Failed to load notifications:', e);
+      $('#notificationsList').html('<p style="text-align:center;padding:30px;color:#b42318">Could not load notifications. Please try again.</p>');
+    }
+  }
+
+  // Track notification from notification
+  $(document).on('click', '[data-track]', function(e) {
+    e.preventDefault();
+    var ref = $(this).data('track');
+    closeOvl();
+    openTrack(ref);
+  });
+
+  // Mark notifications as read when modal is closed
+  $(document).on('click', '#notificationsModal .m-close, #notificationsModal', function(e) {
+    if (e.target === this || $(e.target).hasClass('m-close')) {
+      markNotificationsAsRead();
+    }
+  });
+
+  async function markNotificationsAsRead() {
+    if (!user) return;
+    try {
+      var snap = await getDocs(query(
+        collection(db, 'notifications'),
+        where('userId', '==', user.uid)
+      ));
+      var batch = writeBatch(db);
+      var hasUnread = false;
+      snap.forEach(function(d) {
+        if (!d.data().read) {
+          batch.update(d.ref, { read: true });
+          hasUnread = true;
+        }
+      });
+      if (hasUnread) {
+        await batch.commit();
+        $('#notifBadge').prop('hidden', true);
+      }
+    } catch(e) {
+      console.error('Failed to mark notifications as read:', e);
+    }
+  }
+
   async function openMyRequests() {
     if (!user) return;
     openOvl('#myRequestsModal');
@@ -761,7 +890,7 @@ $(function () {
         if (stage === -1) {
           html += '<div class="my-req-status-row cancelled"><svg viewBox="0 0 24 24" style="font-size:16px"><path d="M6 6l12 12M18 6 6 18"/></svg>You cancelled this request.</div>';
         } else if (stage === 0) {
-          html += '<div class="my-req-status-row disapproved"><svg viewBox="0 0 24 24" style="font-size:16px"><path d="M6 6l12 12M18 6 6 18"/></svg>Disapproved' + (r.reason ? ': ' + esc(r.reason) : '') + '</div>';
+          html += '<div class="my-req-status-row disapproved"><svg viewBox="0 0 24 24" style="font-size:16px"><path d="M6 6l12 12M18 6 6 18"/></svg>Disapproved: ' + esc(r.reason || 'No reason provided.') + '</div>';
         } else {
           html += '<div class="my-req-tl">';
           for (var i = 1; i <= 5; i++) {
@@ -799,6 +928,25 @@ $(function () {
     var refId = $(this).data('cancel-req');
     if (!confirm('Are you sure you want to cancel this request?')) return;
     try {
+      // Check current stage before cancelling
+      var reqSnap = await getDoc(doc(db, 'requests', refId));
+      if (!reqSnap.exists()) {
+        toast('Request not found.');
+        return;
+      }
+      var currentStage = reqSnap.data().stage;
+      if (currentStage !== 1) {
+        if (currentStage === 0) {
+          toast('This request has already been disapproved and cannot be cancelled.');
+        } else if (currentStage === -1) {
+          toast('This request has already been cancelled.');
+        } else if (currentStage >= 3) {
+          toast('This request has already been approved and cannot be cancelled.');
+        } else {
+          toast('This request cannot be cancelled at this stage.');
+        }
+        return;
+      }
       await updateDoc(doc(db, 'requests', refId), { stage: -1, updatedAt: serverTimestamp() });
       await updateDoc(doc(db, 'tracking', refId), { stage: -1 });
       toast('Request cancelled.');
@@ -912,7 +1060,7 @@ $(function () {
           var snap = await getDoc(doc(db, 'tracking', ref));
           if (snap.exists()) {
             var d = snap.data();
-            r = { title: d.service, stage: Math.min(Math.max(+d.stage || 1, 1), 5),
+            r = { title: d.service, stage: +d.stage || 1, reason: d.reason || '',
                   date: fmtDate(d.createdAt && d.createdAt.toDate ? d.createdAt.toDate() : new Date()) };
           }
         } catch (error) {
@@ -923,6 +1071,14 @@ $(function () {
       }
       if (!r) {
         html = '<p class="err">No request found for ' + esc(ref) + '. Check the reference number and try again.</p>';
+      } else if (r.stage === 0) {
+        html = '<div class="t-card"><div><small>' + esc(r.title) + '</small><strong>' + esc(ref) + '</strong></div>' +
+          '<span class="chip danger">DISAPPROVED</span></div><div class="tl">' +
+          '<div class="tl-i cur"><div class="dot"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></div><div><h5>Disapproved</h5><p>' + esc(r.reason || 'No reason provided.') + '</p></div></div></div>';
+      } else if (r.stage === -1) {
+        html = '<div class="t-card"><div><small>' + esc(r.title) + '</small><strong>' + esc(ref) + '</strong></div>' +
+          '<span class="chip">CANCELLED</span></div><div class="tl">' +
+          '<div class="tl-i cur"><div class="dot"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></div><div><h5>Cancelled by resident</h5><p>The resident cancelled this request.</p></div></div></div>';
       } else {
         html = '<div class="t-card"><div><small>' + esc(r.title) + '</small><strong>' + esc(ref) + '</strong></div>' +
           '<span class="chip' + (r.stage >= 4 ? ' ok' : '') + '">' + stages[r.stage - 1].t + '</span></div><div class="tl">';
@@ -1001,6 +1157,21 @@ $(function () {
       if (activeCount > 0) $('#reqBadge').text(activeCount).prop('hidden', false);
       else $('#reqBadge').prop('hidden', true);
     } catch(e) { console.error('Badge count failed:', e); }
+
+    // Update notification badge
+    try {
+      var notifSnap = await getDocs(query(
+        collection(db, 'notifications'),
+        where('userId', '==', firebaseUser.uid)
+      ));
+      var notifCount = 0;
+      notifSnap.forEach(function(d) { if (!d.data().read) notifCount++; });
+      if (notifCount > 0) $('#notifBadge').text(notifCount > 9 ? '9+' : notifCount).prop('hidden', false);
+      else $('#notifBadge').prop('hidden', true);
+    } catch(e) {
+      console.error('Notification badge count failed:', e);
+      $('#notifBadge').prop('hidden', true);
+    }
   }
 
   onAuthStateChanged(auth, async function (firebaseUser) {

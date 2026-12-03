@@ -223,6 +223,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .ad-notif-btn{position:relative;width:42px;height:42px;border-radius:50%;background:var(--green-100);color:var(--green-800);display:grid;place-items:center;font-size:20px;transition:.2s}
 .ad-notif-btn:hover{background:#cfe5d4}
 .ad-notif-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:999px;background:#b42318;color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;padding:0 4px;border:2px solid #fff}
+.ad-notif-badge[hidden],.ad-notif-badge:empty{display:none!important}
 .ad-notif-drop{position:absolute;top:52px;right:0;width:320px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 40px rgba(0,0,0,.14);z-index:100;overflow:hidden;animation:pop .18s ease}
 .ad-notif-head{padding:14px 18px;font-size:11.5px;font-weight:800;letter-spacing:.1em;color:var(--muted);border-bottom:1px solid var(--line);text-transform:uppercase}
 .ad-notif-item{display:flex;flex-direction:column;gap:4px;padding:14px 18px;border-bottom:1px solid #f0f3ee;cursor:pointer;transition:background .15s}

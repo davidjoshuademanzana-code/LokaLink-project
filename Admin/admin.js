@@ -1,7 +1,29 @@
 import { adminAuth as auth, adminDb as db, isFirebaseConfigured } from "../firebase.js";
 import { sendReadyForPickup, sendDisapproved, initEmailJS } from "../emailjs.js";
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
-import { doc, getDoc, collection, query, where, orderBy, limit, onSnapshot, updateDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+import { doc, getDoc, setDoc, collection, query, where, orderBy, limit, onSnapshot, updateDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+
+const TEXTBEE_API_KEY = 'txb_qZcDmVE21zOSF3pfjIDfPe35gLcOm2FA';
+const TEXTBEE_DEVICE_ID = '6b0909a7db872db1aeda47ac';
+
+async function sendSMS(phone, message) {
+  try {
+    // Format phone number
+    var formatted = phone.replace(/\s+/g, '').replace(/-/g, '');
+    if (formatted.startsWith('09')) formatted = '+63' + formatted.slice(1);
+    else if (formatted.startsWith('9') && formatted.length === 10) formatted = '+63' + formatted;
+
+    var res = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': TEXTBEE_API_KEY },
+      body: JSON.stringify({ recipients: [formatted], message: message, deviceId: TEXTBEE_DEVICE_ID })
+    });
+    if (!res.ok) console.error('SMS send failed:', await res.json());
+    else console.log('SMS sent to', formatted);
+  } catch(e) {
+    console.error('SMS error:', e);
+  }
+}
 
 $(function () {
   // Password show/hide toggle
@@ -74,7 +96,7 @@ $(function () {
         var stage = x.stage !== undefined ? +x.stage : 1;
         return { id: d.id, rid: x.uid, residentName: x.residentName, precinct: x.precinct, address: x.address,
                  service: x.service || '', purpose: x.purpose || '', extra: x.extra || '', stage: stage,
-                 date: x.createdAt && x.createdAt.toDate ? x.createdAt.toDate() : new Date() };
+                 reason: x.reason || '', date: x.createdAt && x.createdAt.toDate ? x.createdAt.toDate() : new Date() };
       });
       loaded.r = true; refresh();
     }, listenError));
@@ -167,9 +189,9 @@ $(function () {
     var pending = $.grep(requests, function (r) { return r.stage >= 1 && r.stage <= 2; }).length;
     var ready = $.grep(requests, function (r) { return r.stage === 4; }).length;
     var released = $.grep(requests, function (r) { return r.stage === 5; }).length;
-    var disapproved = $.grep(requests, function (r) { return r.stage === 0 || r.stage === -1; }).length;
+    var total = $.grep(requests, function (r) { return r.stage !== 0 && r.stage !== -1; }).length;
     var cards = [
-      { l: 'Total requests',       n: requests.length, cls: 'c-green',  i: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>' },
+      { l: 'Total requests',       n: total,            cls: 'c-green',  i: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>' },
       { l: 'Pending review',       n: pending,         cls: 'c-yellow', i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
       { l: 'Ready for pickup',     n: ready,           cls: 'c-teal',   i: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>' },
       { l: 'Released',             n: released,        cls: 'c-lime',   i: '<path d="m5 12 5 5L20 7"/>' }
@@ -198,7 +220,9 @@ $(function () {
   function renderBars() {
     var max = 1, counts = {}, html = '';
     $.each(serviceNames, function (_, n) { counts[n] = 0; });
-    $.each(requests, function (_, r) { if (counts[r.service] !== undefined) counts[r.service]++; });
+    $.each(requests, function (_, r) {
+      if (counts[r.service] !== undefined && r.stage !== 0 && r.stage !== -1) counts[r.service]++;
+    });
     $.each(counts, function (_, c) { if (c > max) max = c; });
     $.each(serviceNames, function (_, n) {
       html += '<div class="ad-bar-row"><div><span>' + n + '</span><span>' + counts[n] + '</span></div>' +
@@ -305,7 +329,19 @@ $(function () {
   /* ---------- Actions ---------- */
   async function advance(id) {
     var r = request(id);
-    if (!r || r.stage >= 5 || r.stage === 0 || r.stage === -1) return;
+    if (!r) return;
+    if (r.stage >= 5) {
+      toast('This request has already been released.');
+      return;
+    }
+    if (r.stage === 0) {
+      toast('This request has been disapproved and cannot be advanced.');
+      return;
+    }
+    if (r.stage === -1) {
+      toast('This request has been cancelled and cannot be advanced.');
+      return;
+    }
     var n = r.stage + 1;
     try {
       var batch = writeBatch(db);
@@ -314,17 +350,39 @@ $(function () {
       await batch.commit();
       toast(id + ' → ' + stages[n - 1].t);
 
-      if (n === 4) {
-        try {
-          var res = resOf(r);
-          var userSnap = await getDoc(doc(db, 'users', r.rid));
-          var email = userSnap.exists() ? userSnap.data().email : null;
-          if (email) {
-            await sendReadyForPickup({ toEmail: email, toName: res.name, refNumber: id, service: r.service });
-            toast('Email sent to ' + email);
-          }
-        } catch (e) { console.error('Ready for pickup email failed:', e); }
-      }
+      try {
+        var res = resOf(r);
+        var userSnap = await getDoc(doc(db, 'users', r.rid));
+        var userData = userSnap.exists() ? userSnap.data() : {};
+        var email = userData.email || null;
+        var phone = userData.phone || null;
+
+        // Add in-app notification for all users
+        var notifTitle = '';
+        var notifMessage = '';
+        if (n === 3) {
+          notifTitle = 'Request Approved';
+          notifMessage = 'Your request for ' + r.service + ' (Ref: ' + id + ') has been approved. Wait for the ready for pickup notification.';
+        } else if (n === 4) {
+          notifTitle = 'Ready for Pickup';
+          notifMessage = 'Your request for ' + r.service + ' (Ref: ' + id + ') is ready for pickup at the barangay office.';
+        }
+        if (notifTitle) {
+          await setDoc(doc(db, 'notifications', r.rid + '_' + Date.now()), {
+            userId: r.rid,
+            title: notifTitle,
+            message: notifMessage,
+            requestId: id,
+            read: false,
+            createdAt: serverTimestamp()
+          });
+        }
+
+        // Send email notification for email users only
+        if (n === 4 && email && !phone) {
+          await sendReadyForPickup({ toEmail: email, toName: res.name, refNumber: id, service: r.service });
+        }
+      } catch (e) { console.error('Notification failed:', e); }
     } catch (err) {
       console.error('Update failed:', err);
       toast('Could not update the request. Please try again.');
@@ -334,23 +392,78 @@ $(function () {
   async function disapprove(id) {
     var r = request(id);
     if (!r) return;
-    var reason = prompt('Reason for disapproval (optional):') || 'No reason provided.';
+    if (r.stage === 0) {
+      toast('This request has already been disapproved.');
+      return;
+    }
+    if (r.stage === -1) {
+      toast('This request has been cancelled by the resident and cannot be disapproved.');
+      return;
+    }
+    if (r.stage >= 3) {
+      toast('This request has already been approved and cannot be disapproved.');
+      return;
+    }
+    var reason = prompt('Reason for disapproval (optional):');
+    if (reason === null) return; // User clicked Cancel on the prompt
+    reason = reason || 'No reason provided.';
     try {
       var batch = writeBatch(db);
       batch.update(doc(db, 'requests', id), { stage: 0, reason: reason, updatedAt: serverTimestamp() });
-      batch.update(doc(db, 'tracking', id), { stage: 0 });
+      batch.update(doc(db, 'tracking', id), { stage: 0, reason: reason });
       await batch.commit();
       toast(id + ' → Disapproved');
+
+      // Fetch the updated request to ensure the modal shows the latest data
+      var updatedSnap = await getDoc(doc(db, 'requests', id));
+      if (updatedSnap.exists()) {
+        var updatedData = updatedSnap.data();
+        var updatedRequest = {
+          id: id,
+          rid: updatedData.uid,
+          residentName: updatedData.residentName,
+          precinct: updatedData.precinct,
+          address: updatedData.address,
+          service: updatedData.service || '',
+          purpose: updatedData.purpose || '',
+          extra: updatedData.extra || '',
+          stage: updatedData.stage !== undefined ? +updatedData.stage : 1,
+          reason: updatedData.reason || '',
+          date: updatedData.createdAt && updatedData.createdAt.toDate ? updatedData.createdAt.toDate() : new Date()
+        };
+        // Update the local requests array with the fresh data
+        var idx = requests.findIndex(function(req) { return req.id === id; });
+        if (idx !== -1) {
+          requests[idx] = updatedRequest;
+        }
+        // Refresh the modal if it's open
+        if ($('#adModal').hasClass('open') && detailId === id) {
+          openDetail(id);
+        }
+      }
 
       try {
         var res = resOf(r);
         var userSnap = await getDoc(doc(db, 'users', r.rid));
-        var email = userSnap.exists() ? userSnap.data().email : null;
-        if (email) {
+        var userData = userSnap.exists() ? userSnap.data() : {};
+        var email = userData.email || null;
+        var phone = userData.phone || null;
+
+        // Add in-app notification for all users
+        await setDoc(doc(db, 'notifications', r.rid + '_' + Date.now()), {
+          userId: r.rid,
+          title: 'Request Disapproved',
+          message: 'Your request for ' + r.service + ' (Ref: ' + id + ') has been disapproved. Reason: ' + reason,
+          requestId: id,
+          read: false,
+          createdAt: serverTimestamp()
+        });
+
+        // Send email notification for email users only
+        if (email && !phone) {
           await sendDisapproved({ toEmail: email, toName: res.name, refNumber: id, service: r.service, reason: reason });
-          toast('Disapproval email sent to ' + email);
         }
-      } catch (e) { console.error('Disapproval email failed:', e); }
+      } catch (e) { console.error('Disapproval notification failed:', e); }
     } catch (err) {
       console.error('Disapprove failed:', err);
       toast('Could not disapprove the request. Please try again.');
@@ -368,31 +481,25 @@ $(function () {
     var pageW = doc.internal.pageSize.width;
     var pageH = doc.internal.pageSize.height;
 
-    // Filter requests for current month only
+    // Filter requests for current month only (only completed/released requests)
     var monthRequests = $.grep(requests, function(r) {
       var d = r.date instanceof Date ? r.date : new Date(r.date);
-      return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+      return d.getMonth() === currentMonth && d.getFullYear() === currentYear && r.stage === 5;
     });
 
     // Count per service
     var counts = {};
     $.each(serviceNames, function(_, n) {
-      counts[n] = { total: 0, released: 0, pending: 0, disapproved: 0 };
+      counts[n] = { total: 0 };
     });
     $.each(monthRequests, function(_, r) {
       if (!counts[r.service]) return;
       counts[r.service].total++;
-      if (r.stage === 5) counts[r.service].released++;
-      else if (r.stage === 0 || r.stage === -1) counts[r.service].disapproved++;
-      else counts[r.service].pending++;
     });
 
-    var grandTotal = 0, grandReleased = 0, grandPending = 0, grandDisapproved = 0;
+    var grandTotal = 0;
     $.each(serviceNames, function(_, n) {
       grandTotal += counts[n].total;
-      grandReleased += counts[n].released;
-      grandPending += counts[n].pending;
-      grandDisapproved += counts[n].disapproved;
     });
 
     // ── Top border line ──
@@ -682,7 +789,7 @@ $(function () {
 
       html += '<div class="ad-detail-foot"><button class="ad-btn ghost" id="adClose">Close</button>' +
         (!isInactive && next ? '<button class="ad-btn"' + (noPhoto ? ' disabled title="Resident has no photo uploaded"' : '') + ' data-advance="' + r.id + '">' + next + '</button>' : '') +
-        (!isInactive && r.stage >= 1 && r.stage <= 4 ? '<button class="ad-btn danger" data-disapprove="' + r.id + '">Disapprove</button>' : '') +
+        (!isInactive && r.stage >= 1 && r.stage <= 2 ? '<button class="ad-btn danger" data-disapprove="' + r.id + '">Disapprove</button>' : '') +
         '</div>';
 
       $('#adMRef').text(r.id);
