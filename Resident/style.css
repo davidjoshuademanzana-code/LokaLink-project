@@ -42,7 +42,7 @@ svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-lin
   background:
    radial-gradient(circle at 92% 45%,rgba(242,211,107,.35),transparent 30%),
    linear-gradient(var(--bg),#f6f8f1);}
-.hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(20,57,31,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(20,57,31,.04) 1px,transparent 1px);background-size:44px 44px;pointer-events:none}
+.hero::before{content:"";position:absolute;inset:0;background-image:url('/barangay_hall.jpg');background-size:cover;background-repeat:no-repeat;background-position:center;filter:blur(6px);opacity:.25;transform:scale(1.05);pointer-events:none}
 .hero .container{position:relative;text-align:center}
 .badge{display:inline-flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 16px 8px 8px;font-size:12px;font-weight:700;letter-spacing:.14em;color:var(--green-800);box-shadow:0 2px 8px rgba(0,0,0,.04)}
 .badge i{width:26px;height:26px;border-radius:50%;background:var(--gold-soft);color:var(--green-800);display:grid;place-items:center;font-size:14px}

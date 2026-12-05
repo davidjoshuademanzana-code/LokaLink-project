@@ -42,7 +42,7 @@ service cloud.firestore {
       allow write: if request.auth != null;
     }
 
-    // Notifications (users can read/write their own notifications)
+    // Notifications (users can read/write their own notifications, admins can write for anyone)
     match /notifications/{docId} {
       allow read: if request.auth != null && (
         // Allow list queries filtered by userId
@@ -50,13 +50,28 @@ service cloud.firestore {
         // Allow reading individual documents owned by the user
         resource.data.userId == request.auth.uid ||
         // Allow reading based on docId format (userId_timestamp)
-        docId.split('_')[0] == request.auth.uid
+        docId.split('_')[0] == request.auth.uid ||
+        // Allow admins to read all notifications
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
       allow write: if request.auth != null && (
+        // Users can write their own notifications
         resource.data.userId == request.auth.uid ||
-        docId.split('_')[0] == request.auth.uid
+        docId.split('_')[0] == request.auth.uid ||
+        // Admins can write any notification
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow create: if request.auth != null && (
+        // Users can create their own notifications
+        request.auth.uid == request.resource.data.userId ||
+        // Admins can create notifications for anyone
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    // emailOtps collection (for email OTP verification)
+    match /emailOtps/{email} {
+      allow read, write: if true;
     }
 
     // Default: deny all other access

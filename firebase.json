@@ -27,11 +27,7 @@
         "destination": "/Admin/admin.html"
       },
       {
-        "source": "/Resident",
-        "destination": "/Resident/index.html"
-      },
-      {
-        "source": "/",
+        "source": "**",
         "destination": "/Resident/index.html"
       }
     ],

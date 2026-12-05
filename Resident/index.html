@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/logo.png">
-<link rel="stylesheet" href="/Resident/style.css?v=6">
+<link rel="stylesheet" href="/Resident/style.css?v=9">
 </head>
 <body>
 
@@ -17,6 +17,7 @@
 <header class="header" id="header">
   <div class="container">
     <a href="#home" class="brand">
+      <div class="brand-icon"><img src="/binan_logo.jpg" alt="Binan Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></div>
       <div class="brand-icon"><img src="/logo.png" alt="Barangay San Jose Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></div>
       <div>
         <div class="brand-name">Loka<span>Link</span></div>
@@ -99,7 +100,6 @@
 <footer class="footer">
   <div class="container">
     <span>© 2026 LokaLink · Barangay San Jose E-Services</span>
-    <a href="/Admin/admin.html">Barangay Administration Portal</a>
   </div>
 </footer>
 
@@ -413,6 +413,9 @@
       <div><div class="m-step gold">NOTIFICATIONS</div><h3>Notifications</h3></div>
       <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
+    <div style="display:flex;justify-content:flex-end;padding:10px 24px 0">
+      <button type="button" id="clearNotifsBtn" class="m-cancel" style="padding:6px 14px;font-size:12px">Clear all</button>
+    </div>
     <div class="auth-body" id="notificationsList">
       <p style="text-align:center;padding:30px;color:var(--muted)">Loading notifications…</p>
     </div>
@@ -421,6 +424,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-<script type="module" src="/Resident/script.js?v=12"></script>
+<script type="module" src="/Resident/script.js?v=20"></script>
 </body>
 </html>

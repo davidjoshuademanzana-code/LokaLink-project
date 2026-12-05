@@ -1,4 +1,4 @@
-import { auth, db, isFirebaseConfigured } from "../firebase.js";
+﻿import { auth, db, isFirebaseConfigured } from "../firebase.js";
 import { initEmailJS } from "../emailjs.js";
 import {
   createUserWithEmailAndPassword,
@@ -20,7 +20,8 @@ import {
   orderBy,
   serverTimestamp,
   writeBatch,
-  updateDoc
+  updateDoc,
+  onSnapshot
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 $(function () {
@@ -37,6 +38,11 @@ $(function () {
 
   initEmailJS();
   var arrow = '';
+  var myRequestsUnsub = null;
+  var notificationsUnsub = null;
+  var trackingUnsub = null;
+  var lastNotifCount = 0;
+  var firstNotifLoad = true;
 
   var services = [
     { title: 'Barangay Clearance', desc: 'For employment, IDs, banking, and legal transactions.', cls: 'c-green',
@@ -68,7 +74,6 @@ $(function () {
         '<span class="num">' + n + '</span>' +
         '<div class="ico ' + s.cls + '"><svg viewBox="0 0 24 24">' + s.icon + '</svg></div>' +
         '<h3>' + s.title + '</h3><p>' + s.desc + '</p>' +
-        '<div class="foot"><a href="#" class="apply">Apply </a></div>' +
       '</article>'
     );
   });
@@ -307,6 +312,16 @@ $(function () {
     $('.ovl-close').blur();
     $('.ovl').removeClass('open').attr('aria-hidden', 'true').attr('inert', '');
     if (!$('#modal').hasClass('open')) $('body').css('overflow', '');
+    // Cleanup my requests listener
+    if (myRequestsUnsub) {
+      myRequestsUnsub();
+      myRequestsUnsub = null;
+    }
+    // Cleanup tracking listener
+    if (trackingUnsub) {
+      trackingUnsub();
+      trackingUnsub = null;
+    }
   }
   $('.ovl-close').on('click', closeOvl);
   $('.ovl').on('mousedown', function (e) { if (e.target === this) closeOvl(); });
@@ -315,7 +330,6 @@ $(function () {
   // Openers
   $(document).on('click', '.signin, .to-signin', function (e) { e.preventDefault(); openOvl('#signinModal'); $('#siEmail').focus(); });
   $(document).on('click', '.btn-register, .to-register', function (e) { e.preventDefault(); openOvl('#registerModal'); $('#rgFirst').focus(); });
-  $('.open-track').on('click', function (e) { e.preventDefault(); openTrack(''); });
   $('.open-track').on('click', function (e) { e.preventDefault(); openTrack(''); });
   $('#rgBirth').attr('max', new Date().toISOString().split('T')[0]);
 
@@ -848,77 +862,115 @@ $(function () {
     }
   }
 
+  // Clear all notifications
+  $(document).on('click', '#clearNotifsBtn', async function () {
+    if (!user) return;
+    if (!confirm('Clear all notifications? This cannot be undone.')) return;
+    var $btn = $(this).prop('disabled', true);
+    try {
+      var snap = await getDocs(query(
+        collection(db, 'notifications'),
+        where('userId', '==', user.uid)
+      ));
+      var batch = writeBatch(db);
+      snap.forEach(function(d) { batch.delete(d.ref); });
+      await batch.commit();
+      $('#notifBadge').prop('hidden', true);
+      toast('All notifications cleared.');
+      openNotifications();
+    } catch(e) {
+      console.error('Failed to clear notifications:', e);
+      toast('Could not clear notifications. Please try again.');
+    } finally {
+      $btn.prop('disabled', false);
+    }
+  });
+
+  function renderMyRequests(reqs) {
+    reqs.sort(function(a, b) {
+      var da = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate() : new Date(0);
+      var db2 = b.createdAt && b.createdAt.toDate ? b.createdAt.toDate() : new Date(0);
+      return db2 - da;
+    });
+
+    if (!reqs.length) {
+      $('#myRequestsList').html('<div class="my-req-empty"><svg viewBox="0 0 24 24" style="font-size:40px;margin-bottom:12px;display:block;margin-left:auto;margin-right:auto"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>No requests yet.<br><small>Submit a request to see it here.</small></div>');
+      return;
+    }
+
+    var stageLabels = ['', 'Submitted', 'Under review', 'Approved', 'Ready for pickup', 'Released'];
+    var html = '';
+    $.each(reqs, function(_, r) {
+      var stage = r.stage;
+      var statusChip = '';
+      if (stage === -1) statusChip = '<span class="chip" style="background:#fde8e8;color:#b42318">Cancelled</span>';
+      else if (stage === 0) statusChip = '<span class="chip" style="background:#fde8e8;color:#b42318">Disapproved</span>';
+      else if (stage === 5) statusChip = '<span class="chip ok">Released</span>';
+      else if (stage === 4) statusChip = '<span class="chip ok">Ready for pickup</span>';
+      else if (stage === 3) statusChip = '<span class="chip info">Approved</span>';
+      else if (stage === 2) statusChip = '<span class="chip">Under review</span>';
+      else statusChip = '<span class="chip">Submitted</span>';
+
+      html += '<div class="my-req-item">';
+      html += '<div class="my-req-top"><div><div class="my-req-title">' + esc(r.service) + '</div><div class="my-req-ref">' + r.id + '</div></div>' + statusChip + '</div>';
+
+      // Timeline
+      if (stage === -1) {
+        html += '<div class="my-req-status-row cancelled"><svg viewBox="0 0 24 24" style="font-size:16px"><path d="M6 6l12 12M18 6 6 18"/></svg>You cancelled this request.</div>';
+      } else if (stage === 0) {
+        html += '<div class="my-req-status-row disapproved"><svg viewBox="0 0 24 24" style="font-size:16px"><path d="M6 6l12 12M18 6 6 18"/></svg>Disapproved: ' + esc(r.reason || 'No reason provided.') + '</div>';
+      } else {
+        html += '<div class="my-req-tl">';
+        for (var i = 1; i <= 5; i++) {
+          var cls = i < stage ? 'done' : (i === stage ? 'cur' : 'pend');
+          var dot = cls === 'done' ? '<svg viewBox="0 0 24 24" style="font-size:12px"><path d="m5 12 5 5L20 7"/></svg>' : i;
+          html += '<div class="my-req-tl-i ' + cls + '"><div class="my-req-tl-dot ' + cls + '">' + dot + '</div><span>' + stageLabels[i] + '</span></div>';
+        }
+        html += '</div>';
+      }
+
+      // Cancel button — only for stage 1
+      if (stage === 1) {
+        html += '<button class="my-req-cancel" data-cancel-req="' + r.id + '"><svg viewBox="0 0 24 24" style="font-size:13px"><path d="M6 6l12 12M18 6 6 18"/></svg>Cancel this request</button>';
+      }
+
+      html += '</div>';
+    });
+    $('#myRequestsList').html(html);
+
+    // Update badge
+    var activeCount = reqs.filter(function(r) { return r.stage >= 1 && r.stage <= 4; }).length;
+    if (activeCount > 0) {
+      $('#reqBadge').text(activeCount).prop('hidden', false);
+    } else {
+      $('#reqBadge').prop('hidden', true);
+    }
+  }
+
   async function openMyRequests() {
     if (!user) return;
     openOvl('#myRequestsModal');
     $('#myRequestsList').html('<p style="text-align:center;padding:30px;color:var(--muted)">Loading your requests…</p>');
     try {
-      var snap = await getDocs(query(
+      // Clean up previous listener if exists
+      if (myRequestsUnsub) {
+        myRequestsUnsub();
+        myRequestsUnsub = null;
+      }
+      // Set up real-time listener
+      myRequestsUnsub = onSnapshot(query(
         collection(db, 'requests'),
         where('uid', '==', user.uid)
-      ));
-      var reqs = [];
-      snap.forEach(function(d) { reqs.push({ id: d.id, ...d.data() }); });
-      reqs.sort(function(a, b) {
-        var da = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate() : new Date(0);
-        var db2 = b.createdAt && b.createdAt.toDate ? b.createdAt.toDate() : new Date(0);
-        return db2 - da;
+      ), function(snap) {
+        var reqs = [];
+        snap.forEach(function(d) { reqs.push({ id: d.id, ...d.data() }); });
+        renderMyRequests(reqs);
+      }, function(err) {
+        console.error('Real-time listener error:', err);
+        $('#myRequestsList').html('<p style="text-align:center;padding:30px;color:#b42318">Could not load requests. Please try again.</p>');
       });
-
-      if (!reqs.length) {
-        $('#myRequestsList').html('<div class="my-req-empty"><svg viewBox="0 0 24 24" style="font-size:40px;margin-bottom:12px;display:block;margin-left:auto;margin-right:auto"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>No requests yet.<br><small>Submit a request to see it here.</small></div>');
-        return;
-      }
-
-      var stageLabels = ['', 'Submitted', 'Under review', 'Approved', 'Ready for pickup', 'Released'];
-      var html = '';
-      $.each(reqs, function(_, r) {
-        var stage = r.stage;
-        var statusChip = '';
-        if (stage === -1) statusChip = '<span class="chip" style="background:#fde8e8;color:#b42318">Cancelled</span>';
-        else if (stage === 0) statusChip = '<span class="chip" style="background:#fde8e8;color:#b42318">Disapproved</span>';
-        else if (stage === 5) statusChip = '<span class="chip ok">Released</span>';
-        else if (stage === 4) statusChip = '<span class="chip ok">Ready for pickup</span>';
-        else if (stage === 3) statusChip = '<span class="chip info">Approved</span>';
-        else if (stage === 2) statusChip = '<span class="chip">Under review</span>';
-        else statusChip = '<span class="chip">Submitted</span>';
-
-        html += '<div class="my-req-item">';
-        html += '<div class="my-req-top"><div><div class="my-req-title">' + esc(r.service) + '</div><div class="my-req-ref">' + r.id + '</div></div>' + statusChip + '</div>';
-
-        // Timeline
-        if (stage === -1) {
-          html += '<div class="my-req-status-row cancelled"><svg viewBox="0 0 24 24" style="font-size:16px"><path d="M6 6l12 12M18 6 6 18"/></svg>You cancelled this request.</div>';
-        } else if (stage === 0) {
-          html += '<div class="my-req-status-row disapproved"><svg viewBox="0 0 24 24" style="font-size:16px"><path d="M6 6l12 12M18 6 6 18"/></svg>Disapproved: ' + esc(r.reason || 'No reason provided.') + '</div>';
-        } else {
-          html += '<div class="my-req-tl">';
-          for (var i = 1; i <= 5; i++) {
-            var cls = i < stage ? 'done' : (i === stage ? 'cur' : 'pend');
-            var dot = cls === 'done' ? '<svg viewBox="0 0 24 24" style="font-size:12px"><path d="m5 12 5 5L20 7"/></svg>' : i;
-            html += '<div class="my-req-tl-i ' + cls + '"><div class="my-req-tl-dot ' + cls + '">' + dot + '</div><span>' + stageLabels[i] + '</span></div>';
-          }
-          html += '</div>';
-        }
-
-        // Cancel button — only for stage 1
-        if (stage === 1) {
-          html += '<button class="my-req-cancel" data-cancel-req="' + r.id + '"><svg viewBox="0 0 24 24" style="font-size:13px"><path d="M6 6l12 12M18 6 6 18"/></svg>Cancel this request</button>';
-        }
-
-        html += '</div>';
-      });
-      $('#myRequestsList').html(html);
-
-      // Update badge
-      var activeCount = reqs.filter(function(r) { return r.stage >= 1 && r.stage <= 4; }).length;
-      if (activeCount > 0) {
-        $('#reqBadge').text(activeCount).prop('hidden', false);
-      } else {
-        $('#reqBadge').prop('hidden', true);
-      }
-    } catch (e) {
-      console.error('Load requests failed:', e);
+    } catch(e) {
+      console.error('Failed to set up listener:', e);
       $('#myRequestsList').html('<p style="text-align:center;padding:30px;color:#b42318">Could not load requests. Please try again.</p>');
     }
   }
@@ -949,6 +1001,24 @@ $(function () {
       }
       await updateDoc(doc(db, 'requests', refId), { stage: -1, updatedAt: serverTimestamp() });
       await updateDoc(doc(db, 'tracking', refId), { stage: -1 });
+
+      // Update notification to reflect cancellation
+      try {
+        var notifSnap = await getDocs(query(
+          collection(db, 'notifications'),
+          where('userId', '==', user.uid),
+          where('requestId', '==', refId)
+        ));
+        if (!notifSnap.empty) {
+          await updateDoc(notifSnap.docs[0].ref, {
+            title: 'Request Cancelled',
+            message: 'Your request has been cancelled.',
+            read: false,
+            createdAt: serverTimestamp()
+          });
+        }
+      } catch (e) { console.error('Cancel notification update failed:', e); }
+
       toast('Request cancelled.');
       openMyRequests(); // Refresh
     } catch (e) {
@@ -1049,56 +1119,74 @@ $(function () {
     return t.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + ' · ' +
            t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   }
-  async function checkStatus() {
-    var ref = $.trim($('#trRef').val()).toUpperCase(), r = null, html = '';
-    if (!ref) {
-      html = '<p class="err">Enter your reference number, for example LL-2026-K7M4P2XQ.</p>';
+  function renderTrackingStatus(r, ref) {
+    var html = '';
+    if (r.stage === 0) {
+      html = '<div class="t-card"><div><small>' + esc(r.title) + '</small><strong>' + esc(ref) + '</strong></div>' +
+        '<span class="chip danger">DISAPPROVED</span></div><div class="tl">' +
+        '<div class="tl-i cur"><div class="dot"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></div><div><h5>Disapproved</h5><p>' + esc(r.reason || 'No reason provided.') + '</p></div></div></div>';
+    } else if (r.stage === -1) {
+      html = '<div class="t-card"><div><small>' + esc(r.title) + '</small><strong>' + esc(ref) + '</strong></div>' +
+        '<span class="chip">CANCELLED</span></div><div class="tl">' +
+        '<div class="tl-i cur"><div class="dot"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></div><div><h5>Cancelled by resident</h5><p>The resident cancelled this request.</p></div></div></div>';
     } else {
-      if (/^LL-\d{4}-[A-Z2-9]{8}$/.test(ref) && isFirebaseConfigured) {
-        $('#trResult').html('<p class="hint" style="margin-top:20px">Checking status…</p>');
-        try {
-          var snap = await getDoc(doc(db, 'tracking', ref));
-          if (snap.exists()) {
-            var d = snap.data();
-            r = { title: d.service, stage: +d.stage || 1, reason: d.reason || '',
-                  date: fmtDate(d.createdAt && d.createdAt.toDate ? d.createdAt.toDate() : new Date()) };
-          }
-        } catch (error) {
-          console.error('Tracker error:', error);
-          $('#trResult').html('<p class="err">Unable to check the status right now. Please try again.</p>');
-          return;
-        }
-      }
-      if (!r) {
-        html = '<p class="err">No request found for ' + esc(ref) + '. Check the reference number and try again.</p>';
-      } else if (r.stage === 0) {
-        html = '<div class="t-card"><div><small>' + esc(r.title) + '</small><strong>' + esc(ref) + '</strong></div>' +
-          '<span class="chip danger">DISAPPROVED</span></div><div class="tl">' +
-          '<div class="tl-i cur"><div class="dot"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></div><div><h5>Disapproved</h5><p>' + esc(r.reason || 'No reason provided.') + '</p></div></div></div>';
-      } else if (r.stage === -1) {
-        html = '<div class="t-card"><div><small>' + esc(r.title) + '</small><strong>' + esc(ref) + '</strong></div>' +
-          '<span class="chip">CANCELLED</span></div><div class="tl">' +
-          '<div class="tl-i cur"><div class="dot"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></div><div><h5>Cancelled by resident</h5><p>The resident cancelled this request.</p></div></div></div>';
-      } else {
-        html = '<div class="t-card"><div><small>' + esc(r.title) + '</small><strong>' + esc(ref) + '</strong></div>' +
-          '<span class="chip' + (r.stage >= 4 ? ' ok' : '') + '">' + stages[r.stage - 1].t + '</span></div><div class="tl">';
-        $.each(stages, function (i, sv) {
-          var n = i + 1, cls = n < r.stage ? 'done' : (n === r.stage ? 'cur' : 'pend'), desc;
-          if (n === 1) desc = 'Received on ' + r.date;
-          else desc = n <= r.stage ? sv.d : 'Waiting for the previous step.';
-          html += '<div class="tl-i ' + cls + '"><div class="dot">' +
-            (cls === 'done' ? '<svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>' : n) +
-            '</div><div><h5>' + sv.t + '</h5><p>' + esc(desc) + '</p></div></div>';
-        });
-        html += '</div>';
-      }
+      html = '<div class="t-card"><div><small>' + esc(r.title) + '</small><strong>' + esc(ref) + '</strong></div>' +
+        '<span class="chip' + (r.stage >= 4 ? ' ok' : '') + '">' + stages[r.stage - 1].t + '</span></div><div class="tl">';
+      $.each(stages, function (i, sv) {
+        var n = i + 1, cls = n < r.stage ? 'done' : (n === r.stage ? 'cur' : 'pend'), desc;
+        if (n === 1) desc = 'Received on ' + r.date;
+        else desc = n <= r.stage ? sv.d : 'Waiting for the previous step.';
+        html += '<div class="tl-i ' + cls + '"><div class="dot">' +
+          (cls === 'done' ? '<svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>' : n) +
+          '</div><div><h5>' + sv.t + '</h5><p>' + esc(desc) + '</p></div></div>';
+      });
+      html += '</div>';
     }
     $('#trResult').html(html);
   }
+
+  function setupTrackingListener(ref) {
+    // Clean up previous listener
+    if (trackingUnsub) {
+      trackingUnsub();
+      trackingUnsub = null;
+    }
+
+    if (!ref || !/^LL-\d{4}-[A-Z2-9]{8}$/.test(ref) || !isFirebaseConfigured) {
+      $('#trResult').html('<p class="err">Enter a valid reference number, for example LL-2026-K7M4P2XQ.</p>');
+      return;
+    }
+
+    $('#trResult').html('<p class="hint" style="margin-top:20px">Loading status…</p>');
+
+    trackingUnsub = onSnapshot(doc(db, 'tracking', ref), function(snap) {
+      if (!snap.exists()) {
+        $('#trResult').html('<p class="err">No request found for ' + esc(ref) + '. Check the reference number and try again.</p>');
+        return;
+      }
+      var d = snap.data();
+      var r = { title: d.service, stage: +d.stage || 1, reason: d.reason || '',
+                date: fmtDate(d.createdAt && d.createdAt.toDate ? d.createdAt.toDate() : new Date()) };
+      renderTrackingStatus(r, ref);
+    }, function(error) {
+      console.error('Tracking listener error:', error);
+      $('#trResult').html('<p class="err">Unable to check the status right now. Please try again.</p>');
+    });
+  }
+
+  function checkStatus() {
+    var ref = $.trim($('#trRef').val()).toUpperCase();
+    if (!ref) {
+      $('#trResult').html('<p class="err">Enter your reference number, for example LL-2026-K7M4P2XQ.</p>');
+      return;
+    }
+    setupTrackingListener(ref);
+  }
+
   function openTrack(ref) {
     openOvl('#trackModal');
     $('#trRef').val(ref || '');
-    if (ref) checkStatus(); else $('#trResult').empty();
+    if (ref) setupTrackingListener(ref); else $('#trResult').empty();
   }
   $('#trackForm').on('submit', function (e) { e.preventDefault(); checkStatus(); });
 
@@ -1166,17 +1254,68 @@ $(function () {
       ));
       var notifCount = 0;
       notifSnap.forEach(function(d) { if (!d.data().read) notifCount++; });
+      lastNotifCount = notifCount;
       if (notifCount > 0) $('#notifBadge').text(notifCount > 9 ? '9+' : notifCount).prop('hidden', false);
       else $('#notifBadge').prop('hidden', true);
     } catch(e) {
       console.error('Notification badge count failed:', e);
       $('#notifBadge').prop('hidden', true);
     }
+
+    // Set up real-time notification listener
+    setupNotificationListener(firebaseUser.uid);
+  }
+
+  function setupNotificationListener(userId) {
+    // Clean up previous listener if exists
+    if (notificationsUnsub) {
+      notificationsUnsub();
+      notificationsUnsub = null;
+    }
+
+    notificationsUnsub = onSnapshot(query(
+      collection(db, 'notifications'),
+      where('userId', '==', userId)
+    ), function(snap) {
+      var unreadCount = 0;
+      var newNotification = null;
+
+      snap.forEach(function(d) {
+        var data = d.data();
+        if (!data.read) {
+          unreadCount++;
+          if (!newNotification) newNotification = { id: d.id, ...data };
+        }
+      });
+
+      // Update badge
+      if (unreadCount > 0) {
+        $('#notifBadge').text(unreadCount > 9 ? '9+' : unreadCount).prop('hidden', false);
+      } else {
+        $('#notifBadge').prop('hidden', true);
+      }
+
+      // Show toast only for new notifications after initial load
+      if (!firstNotifLoad && unreadCount > lastNotifCount && newNotification) {
+        toast(newNotification.title || 'New notification');
+      }
+      firstNotifLoad = false;
+      lastNotifCount = unreadCount;
+    }, function(err) {
+      console.error('Notification listener error:', err);
+    });
   }
 
   onAuthStateChanged(auth, async function (firebaseUser) {
     if (!firebaseUser) {
       setUser(null);
+      // Clean up listeners
+      if (notificationsUnsub) {
+        notificationsUnsub();
+        notificationsUnsub = null;
+      }
+      lastNotifCount = 0;
+      firstNotifLoad = true;
       return;
     }
     try {
@@ -1229,18 +1368,24 @@ $(function () {
     if (!isFirebaseConfigured) { $('#fpErr').text('Firebase is not configured yet. Add your project settings to firebase.js.'); return; }
 
     var $btn = $(this);
-    $btn.prop('disabled', true).text('Sending...');
+    $btn.prop('disabled', true).text('Sending OTP...');
     try {
-      await sendPasswordResetEmail(auth, email);
-      $('#fpMsg').text('If an account exists for this email, Firebase will send a password reset link. Check your inbox.');
-      $btn.text('Link requested ✓');
+      var res = await fetch('https://lokalink-sms-api.vercel.app/api/send-otp-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email })
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+      fpResetPhone = email;
+      openOvl('#fpOtpModal');
+      $('#fpOtpDesc').text('We sent a 6-digit code to ' + email + '. Enter it below.');
+      $('#fpOtp').val('').focus();
+      $btn.prop('disabled', false).text('Send OTP');
     } catch (error) {
-      console.error("Password reset error:", error);
-      $('#fpErr').text(error.code === 'auth/invalid-email'
-        ? 'Enter a valid email address.'
-        : 'Unable to send the reset email. Please check the address and try again.').attr('style', 'color: #b42318 !important;');
-      if (error.code === 'auth/invalid-email') $('#fpEmail').addClass('error');
-      $btn.prop('disabled', false).text('Send reset link');
+      console.error('Email OTP error:', error);
+      $('#fpErr').text(error.message || 'Failed to send OTP. Please try again.').attr('style', 'color: #b42318 !important;');
+      $btn.prop('disabled', false).text('Send OTP');
     }
   });
 
@@ -1396,23 +1541,33 @@ $(function () {
         $('#fpOtp').addClass('error');
         return;
       }
-
       var $btn = $(this);
       $btn.prop('disabled', true).text('Verifying OTP...');
 
       try {
-        // Verify OTP
-        var stored = fpOtpStore[fpResetPhone];
-        console.log('Stored OTP data:', stored);
-
-        if (!stored) throw new Error('No OTP found. Please request a new one.');
-        if (Date.now() > stored.expires) throw new Error('OTP has expired. Please request a new one.');
-        if (otp !== stored.otp) {
-          console.log('OTP mismatch - Entered:', otp, 'Expected:', stored.otp);
-          throw new Error('Invalid OTP. Try again.');
+        var isEmailReset = fpResetPhone && fpResetPhone.includes('@');
+        if (isEmailReset) {
+          // Verify via Vercel for email users
+          var res = await fetch('https://lokalink-sms-api.vercel.app/api/verify-otp-email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: fpResetPhone, otp: otp })
+          });
+          var data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Invalid OTP');
+        } else {
+          // Verify locally for phone users
+          var stored = fpOtpStore[fpResetPhone];
+          if (!stored) throw new Error('No OTP found. Please request a new one.');
+          if (Date.now() > stored.expires) throw new Error('OTP has expired. Please request a new one.');
+          if (otp !== stored.otp) throw new Error('Invalid OTP. Try again.');
         }
 
         // OTP verified - open new password modal
+        openOvl('#fpNewPassModal');
+        document.getElementById('fpNewPass').removeAttribute('readonly');
+        document.getElementById('fpNewPass').focus();
+        $btn.prop('disabled', false).text('Verify OTP');
         openOvl('#fpNewPassModal');
         document.getElementById('fpNewPass').removeAttribute('readonly');
         document.getElementById('fpNewPass').focus();
@@ -1444,33 +1599,21 @@ $(function () {
       }
 
       var $btn = $(this).find('[type="submit"]').prop('disabled', true).text('Updating...');
-
+      var isEmailReset2 = fpResetPhone && fpResetPhone.includes('@');
       try {
-        // Find user by phone number in users collection
-        var usersSnap = await getDocs(query(
-          collection(db, 'users'),
-          where('phone', '==', fpResetPhone)
-        ));
-
-        if (usersSnap.empty) {
-          throw new Error('No account found with this phone number.');
-        }
-
-        var userData = usersSnap.docs[0].data();
-        var userEmail = userData.loginEmail;
-
-        if (!userEmail) {
-          throw new Error('Account not found. Please contact the barangay office.');
-        }
-
-        // Send password reset email via Firebase
-        await sendPasswordResetEmail(auth, userEmail);
+        var res = await fetch('https://lokalink-sms-api.vercel.app/api/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: isEmailReset2
+            ? JSON.stringify({ email: fpResetPhone, newPassword: newPass })
+            : JSON.stringify({ phone: fpResetPhone, newPassword: newPass })
+        });
+        var data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to update password');
         delete fpOtpStore[fpResetPhone];
         fpResetPhone = '';
-        $('#fpNewPassModal').removeClass('open').attr('aria-hidden', 'true');
-        $('body').css('overflow', '');
-        toast('Password reset link sent to your registered email!');
-
+        closeOvl();
+        toast('Password updated! Please sign in with your new password.');
       } catch (error) {
         console.error('Password update error:', error);
         $('#fpNewPassErr').text(error.message || 'Failed to update password.');
@@ -1479,7 +1622,6 @@ $(function () {
       }
     }
   });
-
   // New Password Form submit
   $('#fpNewPassForm').on('submit', async function(e) {
     e.preventDefault();
@@ -1491,27 +1633,23 @@ $(function () {
       $('#fpNewPassErr').text('Password must be at least 8 characters.');
       return;
     }
-
     if (newPass !== confirmPass) {
       $('#fpNewPassErr').text('Passwords do not match.');
       return;
     }
 
     var $btn = $(this).find('[type="submit"]').prop('disabled', true).text('Updating...');
-
+    var isEmailReset3 = fpResetPhone && fpResetPhone.includes('@');
     try {
-      var $btn2 = $(this).find('[type="submit"]').prop('disabled', true).text('Updating...');
-
-      // Call Vercel backend to update password
       var res = await fetch('https://lokalink-sms-api.vercel.app/api/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: fpResetPhone, newPassword: newPass })
+        body: isEmailReset3
+          ? JSON.stringify({ email: fpResetPhone, newPassword: newPass })
+          : JSON.stringify({ phone: fpResetPhone, newPassword: newPass })
       });
-
       var data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update password');
-
       delete fpOtpStore[fpResetPhone];
       fpResetPhone = '';
       closeOvl();
@@ -1523,7 +1661,6 @@ $(function () {
       $btn.prop('disabled', false).text('Update Password');
     }
   });
-
   // Restrict OTP input to numbers only
   $('#fpOtp').on('input', function() {
     this.value = this.value.replace(/[^0-9]/g, '').substring(0, 6);
@@ -1545,48 +1682,36 @@ $(function () {
     $btn.prop('disabled', true).text('Resending...');
 
     try {
-      var generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
-
-      // Format phone number with country code if needed
-      var phoneToSend = fpResetPhone;
-      if (phoneToSend.startsWith('09')) {
-        phoneToSend = '+63' + phoneToSend.substring(1);
+      var isEmailReset = fpResetPhone && fpResetPhone.includes('@');
+      if (isEmailReset) {
+        // Resend OTP via email
+        var res = await fetch('https://lokalink-sms-api.vercel.app/api/send-otp-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: fpResetPhone })
+        });
+        var data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to resend OTP');
+        $('#fpOtp').val('').focus();
+        $('#fpOtpErr').text('');
+        toast('OTP resent to ' + fpResetPhone);
+      } else {
+        // Resend OTP via SMS (phone)
+        var generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+        var phoneToSend = fpResetPhone;
+        if (phoneToSend.startsWith('09')) { phoneToSend = '+63' + phoneToSend.substring(1); }
+        var res = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-api-key': TEXTBEE_API_KEY },
+          body: JSON.stringify({ recipients: [phoneToSend], message: 'Your LokaLink password reset code is: ' + generatedOtp + '. Valid for 10 minutes.', deviceId: TEXTBEE_DEVICE_ID })
+        });
+        if (!res.ok) { var err = await res.json(); throw new Error(err.message || 'Failed to resend OTP'); }
+        fpLastOtpSent = Date.now();
+        fpOtpStore[fpResetPhone] = { otp: generatedOtp, expires: Date.now() + 10 * 60 * 1000 };
+        $('#fpOtp').val('').focus();
+        $('#fpOtpErr').text('');
+        toast('OTP resent to ' + fpResetPhone);
       }
-
-      // Send OTP via TextBee
-      var res = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': TEXTBEE_API_KEY
-        },
-        body: JSON.stringify({
-          recipients: [phoneToSend],
-          message: 'Your LokaLink password reset code is: ' + generatedOtp + '. Valid for 10 minutes.',
-          deviceId: TEXTBEE_DEVICE_ID
-        })
-      });
-
-      if (!res.ok) {
-        var errorData = await res.json();
-        console.error('TextBee resend error:', errorData);
-        throw new Error(errorData.message || errorData.error || 'Failed to resend OTP');
-      }
-
-      var responseData = await res.json();
-      console.log('Resend OTP TextBee API Response:', responseData);
-
-      // Update last sent time
-      fpLastOtpSent = Date.now();
-
-      fpOtpStore[fpResetPhone] = {
-        otp: generatedOtp,
-        expires: Date.now() + 10 * 60 * 1000
-      };
-
-      $('#fpOtp').val('').focus();
-      $('#fpOtpErr').text('');
-      toast('OTP resent to ' + fpResetPhone);
     } catch (error) {
       console.error('SMS resend error:', error);
       $('#fpOtpErr').text(error.message || 'Failed to resend OTP.').attr('style', 'color: #b42318 !important;');

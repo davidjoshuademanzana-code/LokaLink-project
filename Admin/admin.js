@@ -1,7 +1,7 @@
 import { adminAuth as auth, adminDb as db, isFirebaseConfigured } from "../firebase.js";
 import { sendReadyForPickup, sendDisapproved, initEmailJS } from "../emailjs.js";
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
-import { doc, getDoc, setDoc, collection, query, where, orderBy, limit, onSnapshot, updateDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+import { doc, getDoc, getDocs, setDoc, collection, query, where, orderBy, limit, onSnapshot, updateDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const TEXTBEE_API_KEY = 'txb_qZcDmVE21zOSF3pfjIDfPe35gLcOm2FA';
 const TEXTBEE_DEVICE_ID = '6b0909a7db872db1aeda47ac';
@@ -104,7 +104,7 @@ $(function () {
       residents = snap.docs.map(function (d) {
         var x = d.data();
         return { id: d.id, name: x.fullName || x.email || 'Resident', precinct: x.precinct || '', address: x.address || '',
-                 email: x.email || '', verified: x.accountStatus === 'verified', disabled: x.accountStatus === 'disabled' };
+                 email: x.email || '', phone: x.phone || '', verified: x.accountStatus === 'verified', disabled: x.accountStatus === 'disabled' };
       }).sort(function (a, b) { return a.name.localeCompare(b.name); });
       loaded.u = true; refresh();
     }, listenError));
@@ -117,11 +117,16 @@ $(function () {
   const ADMIN_EMAIL = "admin@lokalink.com";
 
   onAuthStateChanged(auth, async function (u) {
-    if (!u) { stopListening(); return showApp(false); }
+    if (!u) {
+      stopListening();
+      showApp(false);
+      return;
+    }
     try {
       if (u.email.toLowerCase() !== ADMIN_EMAIL) {
         await signOut(auth);
-        $('#adErr').text('This account does not have admin access.');
+        // Redirect to resident portal if not admin
+        window.location.href = '/';
         return;
       }
       var snap = await getDoc(doc(db, 'users', u.uid));
@@ -131,12 +136,14 @@ $(function () {
         listen();
       } else {
         await signOut(auth);
-        $('#adErr').text('This account does not have admin access.');
+        // Redirect to resident portal if not admin role
+        window.location.href = '/';
       }
     } catch (err) {
       console.error('Admin check failed:', err);
       await signOut(auth);
-      $('#adErr').text('Could not verify admin access. Please try again.');
+      // Redirect to resident portal on error
+      window.location.href = '/';
     }
   });
 
@@ -243,7 +250,7 @@ $(function () {
               '</td><td class="muted">' + fmt(r.date) + '</td><td>' + chip(r.stage) + '</td><td class="act">' +
               '<button class="ad-btn ghost" data-view-req="' + r.id + '">View</button> ' +
               (!isInactive && next ? '<button class="ad-btn" data-advance="' + r.id + '">' + next + '</button> ' : '') +
-              (!isInactive && r.stage >= 1 && r.stage <= 4 ? '<button class="ad-btn danger" data-disapprove="' + r.id + '">Disapprove</button>' : '') +
+              (!isInactive && r.stage >= 1 && r.stage <= 2 ? '<button class="ad-btn danger" data-disapprove="' + r.id + '">Disapprove</button>' : '') +
               '</td></tr>';
     });
     $('#adRequests').html(html || '<tr><td colspan="6" class="ad-empty">' + (!loaded.r ? 'Loading requests…' : (requests.length ? 'No requests match your search.' : 'No requests yet.')) + '</td></tr>');
@@ -252,9 +259,10 @@ $(function () {
   function renderResidents() {
     var q = $.trim($('#rsSearch').val()).toLowerCase(), html = '';
     $.each(residents, function (_, r) {
-      if (q && (r.name + ' ' + r.precinct + ' ' + r.email).toLowerCase().indexOf(q) === -1) return;
+      var contact = r.email || r.phone || '';
+      if (q && (r.name + ' ' + r.precinct + ' ' + contact).toLowerCase().indexOf(q) === -1) return;
       html += '<tr><td><b>' + esc(r.name) + '</b></td><td>' + esc(r.precinct) + '</td><td class="muted">' + esc(r.address) +
-              '</td><td class="muted">' + esc(r.email) + '</td><td><span class="chip ok">Verified</span></td>' +
+              '</td><td class="muted">' + esc(contact) + '</td><td><span class="chip ok">Verified</span></td>' +
               '<td class="act"><button class="ad-btn ghost" data-edit-resident="' + r.id + '">Edit</button> ' +
               (r.disabled
                 ? '<button class="ad-btn" data-toggle-resident="' + r.id + '" data-disabled="true" data-name="' + esc(r.name) + '">Enable</button>'
@@ -357,29 +365,52 @@ $(function () {
         var email = userData.email || null;
         var phone = userData.phone || null;
 
-        // Add in-app notification for all users
+        // Update existing notification or create new one
         var notifTitle = '';
         var notifMessage = '';
-        if (n === 3) {
+        if (n === 2) {
+          notifTitle = 'Under Review';
+          notifMessage = 'Your request for ' + r.service + ' (Ref: ' + id + ') is now under review.';
+        } else if (n === 3) {
           notifTitle = 'Request Approved';
           notifMessage = 'Your request for ' + r.service + ' (Ref: ' + id + ') has been approved. Wait for the ready for pickup notification.';
         } else if (n === 4) {
           notifTitle = 'Ready for Pickup';
           notifMessage = 'Your request for ' + r.service + ' (Ref: ' + id + ') is ready for pickup at the barangay office.';
+        } else if (n === 5) {
+          notifTitle = 'Released';
+          notifMessage = 'Your request for ' + r.service + ' (Ref: ' + id + ') has been released.';
         }
         if (notifTitle) {
-          await setDoc(doc(db, 'notifications', r.rid + '_' + Date.now()), {
-            userId: r.rid,
-            title: notifTitle,
-            message: notifMessage,
-            requestId: id,
-            read: false,
-            createdAt: serverTimestamp()
-          });
+          // Find existing notification for this request
+          var notifSnap = await getDocs(query(
+            collection(db, 'notifications'),
+            where('userId', '==', r.rid),
+            where('requestId', '==', id)
+          ));
+          if (!notifSnap.empty) {
+            // Update existing notification
+            await updateDoc(notifSnap.docs[0].ref, {
+              title: notifTitle,
+              message: notifMessage,
+              read: false,
+              createdAt: serverTimestamp()
+            });
+          } else {
+            // Create new notification if none exists
+            await setDoc(doc(db, 'notifications', r.rid + '_' + Date.now()), {
+              userId: r.rid,
+              title: notifTitle,
+              message: notifMessage,
+              requestId: id,
+              read: false,
+              createdAt: serverTimestamp()
+            });
+          }
         }
 
-        // Send email notification for email users only
-        if (n === 4 && email && !phone) {
+        // Send email notification for users with email
+        if (n === 4 && email) {
           await sendReadyForPickup({ toEmail: email, toName: res.name, refNumber: id, service: r.service });
         }
       } catch (e) { console.error('Notification failed:', e); }
@@ -413,6 +444,32 @@ $(function () {
       batch.update(doc(db, 'tracking', id), { stage: 0, reason: reason });
       await batch.commit();
       toast(id + ' → Disapproved');
+
+      // Update existing notification to disapproved
+      try {
+        var notifSnap = await getDocs(query(
+          collection(db, 'notifications'),
+          where('userId', '==', r.rid),
+          where('requestId', '==', id)
+        ));
+        if (!notifSnap.empty) {
+          await updateDoc(notifSnap.docs[0].ref, {
+            title: 'Request Disapproved',
+            message: 'Your request for ' + r.service + ' (Ref: ' + id + ') has been disapproved. Reason: ' + reason,
+            read: false,
+            createdAt: serverTimestamp()
+          });
+        } else {
+          await setDoc(doc(db, 'notifications', r.rid + '_' + Date.now()), {
+            userId: r.rid,
+            title: 'Request Disapproved',
+            message: 'Your request for ' + r.service + ' (Ref: ' + id + ') has been disapproved. Reason: ' + reason,
+            requestId: id,
+            read: false,
+            createdAt: serverTimestamp()
+          });
+        }
+      } catch (e) { console.error('Disapproval notification failed:', e); }
 
       // Fetch the updated request to ensure the modal shows the latest data
       var updatedSnap = await getDoc(doc(db, 'requests', id));
@@ -459,8 +516,8 @@ $(function () {
           createdAt: serverTimestamp()
         });
 
-        // Send email notification for email users only
-        if (email && !phone) {
+        // Send email notification for users with email
+        if (email) {
           await sendDisapproved({ toEmail: email, toName: res.name, refNumber: id, service: r.service, reason: reason });
         }
       } catch (e) { console.error('Disapproval notification failed:', e); }
