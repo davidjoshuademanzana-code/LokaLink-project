@@ -867,6 +867,7 @@ $(function () {
         fieldErr('rgPrecinctErr', 'Your name or precinct number were not found in the Barangay San Jose voter records.');
         $('#rgFirst, #rgLast, #rgPrecinct').addClass('error');
         $btn.prop('disabled', false).text('Continue');
+        scrollToFirstErr('#rgPage1');
         return;
       }
       console.log('Masterlist check passed');
@@ -884,6 +885,7 @@ $(function () {
           console.log('Email already registered');
           fieldErr('rgEmailErr', 'This email is already registered. Please sign in instead.');
           $btn.prop('disabled', false).text('Continue');
+          scrollToFirstErr('#rgPage1');
           return;
         }
         // Check phone duplicate (in case phone is also registered)
@@ -895,6 +897,7 @@ $(function () {
             console.log('Phone already registered');
             fieldErr('rgPhoneErr', 'This phone number is already registered. Please sign in instead.');
             $btn.prop('disabled', false).text('Continue');
+            scrollToFirstErr('#rgPage1');
             return;
           }
         } else {
@@ -906,6 +909,7 @@ $(function () {
         if (!phoneSnap.empty) {
           fieldErr('rgPhoneErr', 'This phone number is already registered. Please sign in instead.');
           $btn.prop('disabled', false).text('Continue');
+          scrollToFirstErr('#rgPage1');
           return;
         }
       }
@@ -1188,6 +1192,7 @@ $(function () {
       '<input type="file" id="rgPhoto" accept="image/*" style="display:none">' +
       '<p style="font-size:11.5px;color:var(--muted);margin-bottom:16px">Valid ID or clear selfie photo</p>' +
       '<div class="err" id="rgPhotoErr" style="text-align:center;margin-bottom:12px"></div>' +
+      '<button class="btn-full rg-photo-back" type="button" style="max-width:280px;margin:0 auto 8px;background:var(--bg);color:var(--muted);border:1px solid var(--line)">← Back</button>' +
       '<button class="btn-full rg-submit-btn" type="button" style="max-width:280px;margin:0 auto">Create Account</button>' +
       '</div>'
     );
@@ -1215,6 +1220,15 @@ $(function () {
         $('#rgPhotoErr').text('');
       };
       reader.readAsDataURL(file);
+    });
+
+    // Back button handler
+    $(document).off('click.rgphotoback').on('click.rgphotoback', '.rg-photo-back', function() {
+      $('#rgPhotoStep').remove();
+      $('#rgPage1').show();
+      setRgStep(1);
+      $('.ovl-close, #registerModal .m-close').show();
+      $(document).off('keydown.regblock');
     });
 
     // Create Account button — only runs after photo selected
