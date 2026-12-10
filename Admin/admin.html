@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/logo.png">
-<link rel="stylesheet" href="/Admin/admin.css?v=6">
+<link rel="stylesheet" href="/Admin/admin.css?v=8">
 </head>
 <body class="ad-body">
 
@@ -30,7 +30,7 @@
     <form id="adLoginForm" novalidate>
       <div class="field"><label for="adEmail">Email address</label><input id="adEmail" type="email" autocomplete="username"></div>
       <div class="field"><label for="adPass">Password</label><div class="pw-wrap"><input id="adPass" type="password" autocomplete="current-password"><button type="button" class="pw-toggle" data-target="adPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
-      <div class="err" id="adErr"></div>
+      <div class="err" id="adErr" style="background:#fde8e8;border:1px solid #f5c6c6;border-radius:8px;padding:10px 12px;font-size:12px;font-weight:600;display:none;margin-top:8px"></div>
       <button class="btn-full" type="submit" style="margin-top:18px">Sign In </button>
     </form>
   </div>
@@ -102,10 +102,17 @@
           <h2>All requests</h2>
           <div class="ad-tools">
             <input id="rqSearch" type="search" placeholder="Search name or reference">
-            <select id="rqStatus"></select>
+            <select id="rqStatus">
+              <option value="">All statuses</option>
+            </select>
+            <button type="button" id="rqActiveOnly" class="ad-active-btn">Active Only</button>
           </div>
         </div>
+        <!-- Status count badges -->
+        <div class="ad-status-counts" id="adStatusCounts"></div>
         <div class="ad-wrap"><table class="ad-table"><thead><tr><th>Reference</th><th>Resident</th><th>Service</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody id="adRequests"></tbody></table></div>
+        <!-- Pagination -->
+        <div class="ad-pagination" id="adPagination"></div>
       </div>
     </section>
 
@@ -173,11 +180,50 @@
   </div>
 </div>
 
+<!-- Disapproval Reason Modal -->
+<div class="ovl" id="disapproveModal" aria-hidden="true">
+  <div class="dialog" role="dialog" aria-modal="true" style="max-width:460px">
+    <div class="m-head">
+      <div><div class="m-step gold">DISAPPROVE REQUEST</div><h3>Reason for Disapproval</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body">
+      <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Please provide a reason for disapproving this request. This will be shown to the resident.</p>
+      <div class="field">
+        <label for="disapproveReason">Reason <span style="color:#b42318">*</span></label>
+        <textarea id="disapproveReason" placeholder="e.g. Incomplete requirements, incorrect information..." style="width:100%;min-height:100px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;font:500 13px Inter,sans-serif;color:var(--green-900);outline:none;resize:vertical;background:var(--bg)" maxlength="300"></textarea>
+        <div class="err" id="disapproveReasonErr" style="display:none;margin-top:6px"></div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">
+        <button class="ad-btn ghost ovl-close">Cancel</button>
+        <button class="ad-btn danger" id="disapproveConfirmBtn">Disapprove</button>
+      </div>
+    </div>
+  </div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="/Admin/logo-data.js"></script>
-<script type="module" src="/Admin/admin.js?v=12"></script>
+
+<!-- Custom Confirm Modal -->
+<div class="ovl" id="confirmModal" aria-hidden="true">
+  <div class="dialog" role="dialog" aria-modal="true" style="max-width:420px">
+    <div class="m-head" style="border-bottom:0;padding-bottom:4px">
+      <div><h3 id="confirmTitle" style="font-size:17px">Confirm Action</h3></div>
+      <button class="m-close ovl-close" id="confirmCancel" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body" style="padding-top:4px">
+      <p id="confirmMsg" style="font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:24px"></p>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button class="ad-btn ghost" id="confirmNo">Cancel</button>
+        <button class="ad-btn" id="confirmYes">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/Admin/admin.js?v=25"></script>
 </body>
 </html>

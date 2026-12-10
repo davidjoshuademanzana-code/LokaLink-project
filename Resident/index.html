@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/logo.png">
-<link rel="stylesheet" href="/Resident/style.css?v=9">
+<link rel="stylesheet" href="/Resident/style.css?v=19">
 </head>
 <body>
 
@@ -148,8 +148,8 @@
       <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <form class="auth-body" id="signinForm" novalidate>
-      <div class="field"><label for="siEmail">Email address or Phone number</label><input id="siEmail" type="text" autocomplete="username" placeholder="your@email.com or 09XXXXXXXXX"></div>
-      <div class="field"><label for="siPass">Password</label><div class="pw-wrap"><input id="siPass" type="password" autocomplete="current-password"><button type="button" class="pw-toggle" data-target="siPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><a href="#" class="forgot to-forgot">Forgot password?</a></div>
+      <div class="field"><label for="siEmail">Email address or Phone number</label><input id="siEmail" type="text" autocomplete="username" placeholder="your@email.com or 09XXXXXXXXX"><span class="field-err" id="siEmailErr"></span></div>
+      <div class="field"><label for="siPass">Password</label><div class="pw-wrap"><input id="siPass" type="password" autocomplete="current-password"><button type="button" class="pw-toggle" data-target="siPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><a href="#" class="forgot to-forgot">Forgot password?</a><span class="field-err err-block" id="siPassErr"></span></div>
       <div class="err" id="siErr"></div>
       <button class="btn-full" type="submit" style="margin-top:18px">Sign In </button>
       <p class="alt">New to LokaLink? <a href="#" class="to-register">Register Resident</a></p>
@@ -209,14 +209,24 @@
       <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <form class="auth-body" id="fpOtpForm" novalidate>
-      <p id="fpOtpDesc" style="font-size:13px;line-height:1.6;color:var(--muted);margin-bottom:12px">We sent a 6-digit code to your phone. Enter it below.</p>
-      <div class="field">
-        <label for="fpOtp">OTP Code</label>
-        <input id="fpOtp" type="tel" inputmode="numeric" pattern="[0-9]{6}" placeholder="000000" maxlength="6" style="letter-spacing:0.3em;text-align:center;font-size:20px">
+      <div style="text-align:center;margin-bottom:20px">
+        <h4 style="font-size:20px;font-weight:800;color:var(--green-900);margin-bottom:12px">Enter OTP Code</h4>
+        <p id="fpOtpDesc" style="font-size:13px;line-height:1.6;color:var(--muted)">We sent a 6-digit code to your phone. Enter it below.</p>
       </div>
-      <div class="err" id="fpOtpErr"></div>
-      <button type="button" id="fpResetBtn" class="btn-full" style="margin-top:16px">Verify OTP</button>
-      <button type="button" id="fpResendOtp" style="background:none;border:none;color:var(--green-700);cursor:pointer;font-size:13px;margin-top:12px;width:100%">Resend OTP</button>
+      <div class="otp-boxes" id="fpOtpBoxes">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+      </div>
+      <input id="fpOtp" type="hidden">
+      <div class="err" id="fpOtpErr" style="text-align:center"></div>
+      <div style="text-align:center;margin-top:16px">
+        <a href="#" id="fpResendOtp" style="color:var(--green-700);font-weight:600;font-size:13px;text-decoration:underline">Resend Code</a>
+      </div>
+      <button type="button" id="fpResetBtn" class="btn-full otp-verify-btn" style="margin-top:18px">Verify Code</button>
     </form>
   </div>
 </div>
@@ -271,15 +281,15 @@
       <!-- STEP 1: Personal Info + Contact -->
       <div id="rgPage1">
         <div class="row2">
-          <div class="field"><label for="rgFirst">First name</label><input id="rgFirst" autocomplete="given-name"></div>
-          <div class="field"><label for="rgLast">Last name</label><input id="rgLast" autocomplete="family-name"></div>
+          <div class="field"><label for="rgFirst">First name</label><input id="rgFirst" autocomplete="given-name" placeholder="e.g. Juan" maxlength="50"><span class="field-err" id="rgFirstErr"></span></div>
+          <div class="field"><label for="rgLast">Last name</label><input id="rgLast" autocomplete="family-name" placeholder="e.g. Dela Cruz" maxlength="50"><span class="field-err" id="rgLastErr"></span></div>
         </div>
-        <div class="field"><label for="rgPrecinct">Precinct number</label><input id="rgPrecinct" ></div>
+        <div class="field"><label for="rgPrecinct">Precinct number</label><input id="rgPrecinct" placeholder="e.g. 1234A" maxlength="20"><span class="field-err" id="rgPrecinctErr"></span></div>
         <div class="row2">
-          <div class="field"><label for="rgBirth">Birthday</label><input id="rgBirth" type="date"></div>
-          <div class="field"><label for="rgSex">Sex</label><select id="rgSex"><option value="">Select</option><option>Female</option><option>Male</option><option>Prefer not to say</option></select></div>
+          <div class="field"><label for="rgBirth">Birthday</label><input id="rgBirth" type="date"><span class="field-err" id="rgBirthErr"></span></div>
+          <div class="field"><label for="rgSex">Sex</label><select id="rgSex"><option value="">Select</option><option>Female</option><option>Male</option><option>Prefer not to say</option></select><span class="field-err" id="rgSexErr"></span></div>
         </div>
-        <div class="field"><label for="rgAddress">Complete Barangay San Jose address</label><textarea id="rgAddress"></textarea></div>
+        <div class="field"><label for="rgAddress">Complete Barangay San Jose address</label><textarea id="rgAddress" placeholder="e.g. 123 Rizal St., Barangay San Jose, Biñan, Laguna" maxlength="300" style="min-height:70px"></textarea><span class="field-err" id="rgAddressErr"></span></div>
         <div class="divider"></div>
 
         <!-- Toggle Email/Phone -->
@@ -290,19 +300,19 @@
 
         <!-- Email -->
         <div id="rgEmailSection">
-          <div class="field"><label for="rgEmail">Email address</label><input id="rgEmail" type="email" autocomplete="email"></div>
+          <div class="field"><label for="rgEmail">Email address</label><input id="rgEmail" type="email" autocomplete="email" placeholder="e.g. juan@email.com" maxlength="100"><span class="field-err" id="rgEmailErr"></span></div>
           <div class="row2">
-            <div class="field"><label for="rgPass">Password</label><div class="pw-wrap"><input id="rgPass" type="password" autocomplete="new-password"><button type="button" class="pw-toggle" data-target="rgPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><p class="hint">Use at least 8 characters.</p></div>
-            <div class="field"><label for="rgConfirm">Confirm password</label><div class="pw-wrap"><input id="rgConfirm" type="password" autocomplete="new-password"><button type="button" class="pw-toggle" data-target="rgConfirm"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+            <div class="field"><label for="rgPass">Password</label><div class="pw-wrap"><input id="rgPass" type="password" autocomplete="new-password" placeholder="At least 8 characters" maxlength="64"><button type="button" class="pw-toggle" data-target="rgPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><p class="hint">Use at least 8 characters.</p><span class="field-err" id="rgPassErr"></span></div>
+            <div class="field"><label for="rgConfirm">Confirm password</label><div class="pw-wrap"><input id="rgConfirm" type="password" autocomplete="new-password" placeholder="Re-enter password" maxlength="64"><button type="button" class="pw-toggle" data-target="rgConfirm"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span class="field-err" id="rgConfirmErr"></span></div>
           </div>
         </div>
 
         <!-- Phone -->
         <div id="rgPhoneSection" style="display:none">
-          <div class="field"><label for="rgPhone">Mobile number</label><input id="rgPhone" type="tel" placeholder="09XXXXXXXXX"></div>
+          <div class="field"><label for="rgPhone">Mobile number</label><input id="rgPhone" type="tel" placeholder="09XXXXXXXXX" maxlength="11"><span class="field-err" id="rgPhoneErr"></span></div>
           <div class="row2">
-            <div class="field"><label for="rgPassPhone">Password</label><div class="pw-wrap"><input id="rgPassPhone" type="password" autocomplete="new-password"><button type="button" class="pw-toggle" data-target="rgPassPhone"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><p class="hint">Use at least 8 characters.</p></div>
-            <div class="field"><label for="rgConfirmPhone">Confirm password</label><div class="pw-wrap"><input id="rgConfirmPhone" type="password" autocomplete="new-password"><button type="button" class="pw-toggle" data-target="rgConfirmPhone"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+            <div class="field"><label for="rgPassPhone">Password</label><div class="pw-wrap"><input id="rgPassPhone" type="password" autocomplete="new-password" placeholder="At least 8 characters" maxlength="64"><button type="button" class="pw-toggle" data-target="rgPassPhone"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><p class="hint">Use at least 8 characters.</p><span class="field-err" id="rgPassPhoneErr"></span></div>
+            <div class="field"><label for="rgConfirmPhone">Confirm password</label><div class="pw-wrap"><input id="rgConfirmPhone" type="password" autocomplete="new-password" placeholder="Re-enter password" maxlength="64"><button type="button" class="pw-toggle" data-target="rgConfirmPhone"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span class="field-err" id="rgConfirmPhoneErr"></span></div>
           </div>
         </div>
 
@@ -318,25 +328,26 @@
         <!-- Phone OTP -->
         <div id="rgOtpPage">
           <div style="text-align:center;margin-bottom:24px">
-            <div style="width:56px;height:56px;border-radius:50%;background:var(--green-100);display:grid;place-items:center;margin:0 auto 16px;font-size:26px">
-              <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-            </div>
-            <h4 style="font-size:18px;font-weight:700;color:var(--green-900);margin-bottom:8px">Verify your number</h4>
-            <p style="font-size:13px;color:var(--muted)" id="rgOtpDesc">We'll send a 6-digit code to your mobile number.</p>
+            <h4 style="font-size:20px;font-weight:800;color:var(--green-900);margin-bottom:12px">Enter OTP Code</h4>
+            <p style="font-size:13px;color:var(--muted);line-height:1.6" id="rgOtpDesc">We'll send a 6-digit code to your mobile number.</p>
           </div>
-          <div class="field">
-            <label for="rgOtp">Enter OTP</label>
-            <input id="rgOtp" type="text" placeholder="000000" maxlength="6" style="letter-spacing:.3em;font-size:22px;font-weight:700;text-align:center">
+          <div class="otp-boxes" id="rgOtpBoxes">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
           </div>
-          <div class="err" id="rgOtpErr"></div>
-          <button type="button" id="rgVerifyOtp" class="btn-full" style="margin-top:18px">
-            <svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>
-            Verify & Create Account
+          <input id="rgOtp" type="hidden">
+          <div class="err" id="rgOtpErr" style="text-align:center"></div>
+          <div style="text-align:center;margin-top:16px">
+            <a href="#" id="rgResendOtp" style="color:var(--green-700);font-weight:600;font-size:13px;text-decoration:underline">Resend Code</a>
+          </div>
+          <button type="button" id="rgVerifyOtp" class="btn-full otp-verify-btn" style="margin-top:18px">
+            Verify Code
           </button>
-          <p style="text-align:center;margin-top:14px;font-size:13px;color:var(--muted)">
-            Didn't receive? <a href="#" id="rgResendOtp" style="color:var(--green-700);font-weight:600">Resend OTP</a>
-          </p>
-          <p style="text-align:center;margin-top:8px;font-size:13px">
+          <p style="text-align:center;margin-top:12px;font-size:13px">
             <a href="#" id="rgBackToStep1" style="color:var(--muted)">← Back</a>
           </p>
         </div>
@@ -348,6 +359,23 @@
 </div>
 
 <div id="toast"></div>
+
+<!-- Custom Confirm Modal -->
+<div class="ovl" id="confirmModal" aria-hidden="true">
+  <div class="dialog" role="dialog" aria-modal="true" style="max-width:420px">
+    <div class="m-head" style="border-bottom:0;padding-bottom:4px">
+      <div><h3 id="confirmTitle" style="font-size:17px">Confirm Action</h3></div>
+      <button class="m-close" id="confirmCancel" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body" style="padding-top:4px">
+      <p id="confirmMsg" style="font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:24px"></p>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button class="m-cancel" id="confirmNo">Cancel</button>
+        <button class="m-next" id="confirmYes">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- My Requests Modal -->
 <div class="ovl" id="myRequestsModal" aria-hidden="true">
@@ -372,7 +400,7 @@
         <div style="text-align:center;margin-bottom:20px">
           <div id="pfPhotoPreview"></div>
           <input type="file" id="pfPhotoInput" accept="image/*" style="display:none">
-          <button type="button" id="pfUploadBtn" onclick="document.getElementById('pfPhotoInput').click()" style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:999px;background:var(--green-100);color:var(--green-800);font-size:13px;font-weight:600;border:1px solid var(--line);cursor:pointer">
+          <button type="button" id="pfUploadBtn" style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:999px;background:var(--green-100);color:var(--green-800);font-size:13px;font-weight:600;border:1px solid var(--line);cursor:pointer">
             <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             Change photo
           </button>
@@ -424,6 +452,10 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-<script type="module" src="/Resident/script.js?v=20"></script>
+<script type="module" src="/Resident/script.js?v=64"></script>
 </body>
 </html>
+
+
+
+

@@ -70,10 +70,30 @@ $(function () {
   }
   function isActive(r) { return r.stage >= 1 && r.stage <= 5; }
   var toastTimer;
-  function toast(msg) {
-    var $t = $('#toast').text(msg).addClass('show');
+  function toast(msg, type) {
+    var $t = $('#toast');
+    $t.text(msg)
+      .removeClass('toast-success toast-error toast-warning toast-info')
+      .addClass(type ? 'toast-' + type : 'toast-success')
+      .addClass('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { $t.removeClass('show'); }, 2400);
+    toastTimer = setTimeout(function () { $t.removeClass('show'); }, 3000);
+  }
+
+  // Custom confirm dialog
+  function showConfirm(title, msg, onYes, danger) {
+    $('#confirmTitle').text(title);
+    $('#confirmMsg').text(msg);
+    if (danger) $('#confirmYes').css({'background':'#b42318','border-color':'#b42318'});
+    else $('#confirmYes').css({'background':'','border-color':''});
+    $('#confirmModal').addClass('open').attr('aria-hidden','false').removeAttr('inert');
+    $('body').css('overflow','hidden');
+    $('#confirmYes').off('click.confirm').on('click.confirm', function() { closeConfirm(); onYes(); });
+    $('#confirmNo, #confirmCancel').off('click.confirm').on('click.confirm', function() { closeConfirm(); });
+  }
+  function closeConfirm() {
+    $('#confirmModal').removeClass('open').attr('aria-hidden','true').attr('inert','');
+    $('body').css('overflow','');
   }
 
   /* ---------- Sign in / out ---------- */
@@ -87,7 +107,7 @@ $(function () {
     renderAll();
     if ($('#adModal').hasClass('open') && detailId) openDetail(detailId);
   }
-  function listenError(err) { console.error('Firestore error:', err); toast('Could not load data. Check your Firestore rules.'); }
+  function listenError(err) { console.error('Firestore error:', err); toast('Could not load data. Check your Firestore rules.', 'error'); }
   function listen() {
     stopListening();
     unsubs.push(onSnapshot(query(collection(db, 'requests'), orderBy('createdAt', 'desc'), limit(200)), function (snap) {
@@ -123,44 +143,62 @@ $(function () {
       return;
     }
     try {
-      if (u.email.toLowerCase() !== ADMIN_EMAIL) {
-        await signOut(auth);
-        // Redirect to resident portal if not admin
-        window.location.href = '/';
-        return;
-      }
       var snap = await getDoc(doc(db, 'users', u.uid));
-      if (snap.exists() && snap.data().role === 'admin') {
+      var role = snap.exists() ? snap.data().role : null;
+
+      if (role === 'admin') {
+        // Valid admin — show dashboard
         $('#adUserEmail').text(u.email || '');
         showApp(true);
         listen();
       } else {
+        // Not an admin — sign out and show error
         await signOut(auth);
-        // Redirect to resident portal if not admin role
-        window.location.href = '/';
+        showApp(false);
+        adErr("This account doesn't have admin access.");
       }
     } catch (err) {
       console.error('Admin check failed:', err);
       await signOut(auth);
-      // Redirect to resident portal on error
-      window.location.href = '/';
+      showApp(false);
+      adErr("This account doesn't have admin access.");
     }
   });
+
+  function adErr(msg) {
+    if (msg) { $('#adErr').text(msg).css('display','block'); }
+    else { $('#adErr').text('').css('display','none'); }
+  }
 
   $('#adLoginForm').on('submit', async function (e) {
     e.preventDefault();
     var form = this, email = $.trim($('#adEmail').val()).toLowerCase(), pass = $('#adPass').val();
-    if (!/^\S+@\S+\.\S+$/.test(email)) return $('#adErr').text('Enter a valid email address.');
-    if (!pass) return $('#adErr').text('Enter your password.');
-    if (!isFirebaseConfigured) return $('#adErr').text('Firebase is not configured yet.');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return adErr('Error: This account does not have an admin access.');
+    if (!pass) return adErr('Enter your password.');
+    if (!isFirebaseConfigured) return adErr('Firebase is not configured yet.');
     var $btn = $(form).find('[type="submit"]').prop('disabled', true);
-    $('#adErr').text('');
+    adErr('');
     try {
       await signInWithEmailAndPassword(auth, email, pass);
       form.reset();
     } catch (err) {
       console.error('Admin sign-in error:', err);
-      $('#adErr').text(err.code === 'auth/too-many-requests' ? 'Too many attempts. Please try again later.' : 'Incorrect email or password.');
+      var msg;
+      if (err.code === 'auth/too-many-requests') {
+        msg = 'Too many attempts. Please try again later.';
+      } else if (err.code === 'auth/invalid-credential') {
+        try {
+          var userSnap = await getDocs(query(collection(db, 'users'), where('email', '==', email)));
+          msg = userSnap.empty
+            ? 'Error: This account does not have an admin access.'
+            : 'Incorrect email or password.';
+        } catch (e) {
+          msg = 'Incorrect email or password.';
+        }
+      } else {
+        msg = 'Incorrect email or password.';
+      }
+      adErr(msg);
     } finally {
       $btn.prop('disabled', false);
     }
@@ -170,7 +208,7 @@ $(function () {
     closeOvl();
     setView('dashboard');
     showApp(false);
-    toast('You have been logged out.');
+    toast('You have been logged out.', 'info');
   });
 
   /* ---------- Views ---------- */
@@ -238,12 +276,43 @@ $(function () {
     $('#adBars').html(html);
   }
 
+  var rqPage = 1;
+  var RQ_PER_PAGE = 10;
+
+  function fmtCount(n) { return n > 99 ? '99+' : String(n); }
+
+  function renderStatusCounts() {
+    // Always count from ALL requests (not filtered)
+    var submitted = $.grep(requests, function(r){ return r.stage === 1; }).length;
+    var ready     = $.grep(requests, function(r){ return r.stage === 4; }).length;
+    var html =
+      '<span class="ad-status-count s-submitted"><span>Submitted</span><span class="cnt">' + fmtCount(submitted) + '</span></span>' +
+      '<span class="ad-status-count s-ready"><span>Ready for Pickup</span><span class="cnt">' + fmtCount(ready) + '</span></span>';
+    $('#adStatusCounts').html(html);
+  }
+
+  function getFilteredRequests() {
+    var q        = $.trim($('#rqSearch').val()).toLowerCase();
+    var st       = $('#rqStatus').val();
+    var activeOnly = $('#rqActiveOnly').hasClass('on');
+    return $.grep(sorted(), function(r) {
+      if (activeOnly && !(r.stage >= 1 && r.stage <= 4)) return false;
+      if (st && String(r.stage) !== st) return false;
+      if (q && (r.id + ' ' + resOf(r).name).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+  }
+
   function renderRequests() {
-    var q = $.trim($('#rqSearch').val()).toLowerCase(), st = $('#rqStatus').val(), html = '';
-    $.each(sorted(), function (_, r) {
+    var filtered = getFilteredRequests();
+    var total    = filtered.length;
+    var totalPages = Math.max(1, Math.ceil(total / RQ_PER_PAGE));
+    if (rqPage > totalPages) rqPage = totalPages;
+    var start = (rqPage - 1) * RQ_PER_PAGE;
+    var pageItems = filtered.slice(start, start + RQ_PER_PAGE);
+    var html = '';
+    $.each(pageItems, function(_, r) {
       var res = resOf(r);
-      if (st && String(r.stage) !== st) return;
-      if (q && (r.id + ' ' + res.name).toLowerCase().indexOf(q) === -1) return;
       var isInactive = r.stage === 0 || r.stage === -1 || r.stage === 5;
       var next = r.stage >= 1 && r.stage <= 4 ? stages[r.stage - 1].next : null;
       html += '<tr><td class="ref">' + r.id + '</td><td>' + esc(res.name) + '</td><td class="muted">' + esc(r.service) +
@@ -253,7 +322,28 @@ $(function () {
               (!isInactive && r.stage >= 1 && r.stage <= 2 ? '<button class="ad-btn danger" data-disapprove="' + r.id + '">Disapprove</button>' : '') +
               '</td></tr>';
     });
-    $('#adRequests').html(html || '<tr><td colspan="6" class="ad-empty">' + (!loaded.r ? 'Loading requests…' : (requests.length ? 'No requests match your search.' : 'No requests yet.')) + '</td></tr>');
+    $('#adRequests').html(html || '<tr><td colspan="6" class="ad-empty">' +
+      (!loaded.r ? 'Loading requests…' : (requests.length ? 'No requests match your search.' : 'No requests yet.')) +
+      '</td></tr>');
+    renderPagination(total, totalPages);
+    renderStatusCounts();
+  }
+
+  function renderPagination(total, totalPages) {
+    if (totalPages <= 1) { $('#adPagination').html(''); return; }
+    var from = Math.min((rqPage - 1) * RQ_PER_PAGE + 1, total);
+    var to   = Math.min(rqPage * RQ_PER_PAGE, total);
+    var html = '<span class="pg-info">' + from + '–' + to + ' of ' + total + '</span>';
+    html += '<button ' + (rqPage === 1 ? 'disabled' : '') + ' id="pgPrev">‹ Prev</button>';
+    // Show up to 5 page buttons
+    var startP = Math.max(1, rqPage - 2);
+    var endP   = Math.min(totalPages, startP + 4);
+    startP = Math.max(1, endP - 4);
+    for (var p = startP; p <= endP; p++) {
+      html += '<button class="' + (p === rqPage ? 'active' : '') + '" data-pg="' + p + '">' + p + '</button>';
+    }
+    html += '<button ' + (rqPage === totalPages ? 'disabled' : '') + ' id="pgNext">Next ›</button>';
+    $('#adPagination').html(html);
   }
 
   function renderResidents() {
@@ -283,13 +373,14 @@ $(function () {
   }
 
   function renderAll() {
+    // Always repopulate status dropdown
     var opts = '<option value="">All statuses</option>';
     $.each(stages, function (i, s) { opts += '<option value="' + (i + 1) + '">' + s.t + '</option>'; });
     opts += '<option value="0">Disapproved</option>';
     opts += '<option value="-1">Cancelled</option>';
-    if (!$('#rqStatus').children().length) $('#rqStatus').html(opts);
+    $('#rqStatus').html(opts);
     renderBanner(); renderStats(); renderRecent(); renderBars(); renderRequests(); renderResidents();
-    renderNotifications();
+    renderNotifications(); renderStatusCounts();
   }
 
   function renderNotifications() {
@@ -330,24 +421,38 @@ $(function () {
     openDetail(id);
   });
 
-  $('#rqSearch').on('input', renderRequests);
-  $('#rqStatus').on('change', renderRequests);
+  $('#rqSearch').on('input', function(){ rqPage = 1; renderRequests(); });
+  $('#rqStatus').on('change', function(){ rqPage = 1; renderRequests(); });
+  $(document).on('click', '#rqActiveOnly', function(){
+    $(this).toggleClass('on');
+    rqPage = 1; renderRequests();
+  });
   $('#rsSearch').on('input', renderResidents);
+
+  $(document).on('click', '#pgPrev', function(){ if (rqPage > 1){ rqPage--; renderRequests(); } });
+  $(document).on('click', '#pgNext', function(){
+    var total = getFilteredRequests().length;
+    var totalPages = Math.ceil(total / RQ_PER_PAGE);
+    if (rqPage < totalPages){ rqPage++; renderRequests(); }
+  });
+  $(document).on('click', '#adPagination [data-pg]', function(){
+    rqPage = +$(this).data('pg'); renderRequests();
+  });
 
   /* ---------- Actions ---------- */
   async function advance(id) {
     var r = request(id);
     if (!r) return;
     if (r.stage >= 5) {
-      toast('This request has already been released.');
+      toast('This request has already been released.', 'warning');
       return;
     }
     if (r.stage === 0) {
-      toast('This request has been disapproved and cannot be advanced.');
+      toast('This request has been disapproved and cannot be advanced.', 'warning');
       return;
     }
     if (r.stage === -1) {
-      toast('This request has been cancelled and cannot be advanced.');
+      toast('This request has been cancelled and cannot be advanced.', 'warning');
       return;
     }
     var n = r.stage + 1;
@@ -416,115 +521,65 @@ $(function () {
       } catch (e) { console.error('Notification failed:', e); }
     } catch (err) {
       console.error('Update failed:', err);
-      toast('Could not update the request. Please try again.');
+      toast('Could not update the request. Please try again.', 'error');
     }
   }
 
   async function disapprove(id) {
     var r = request(id);
     if (!r) return;
-    if (r.stage === 0) {
-      toast('This request has already been disapproved.');
-      return;
-    }
-    if (r.stage === -1) {
-      toast('This request has been cancelled by the resident and cannot be disapproved.');
-      return;
-    }
-    if (r.stage >= 3) {
-      toast('This request has already been approved and cannot be disapproved.');
-      return;
-    }
-    var reason = prompt('Reason for disapproval (optional):');
-    if (reason === null) return; // User clicked Cancel on the prompt
-    reason = reason || 'No reason provided.';
-    try {
-      var batch = writeBatch(db);
-      batch.update(doc(db, 'requests', id), { stage: 0, reason: reason, updatedAt: serverTimestamp() });
-      batch.update(doc(db, 'tracking', id), { stage: 0, reason: reason });
-      await batch.commit();
-      toast(id + ' → Disapproved');
+    if (r.stage === 0) { toast('This request has already been disapproved.', 'warning'); return; }
+    if (r.stage === -1) { toast('This request has been cancelled by the resident and cannot be disapproved.'); return; }
+    if (r.stage >= 3) { toast('This request has already been approved and cannot be disapproved.'); return; }
 
-      // Update existing notification to disapproved
-      try {
-        var notifSnap = await getDocs(query(
-          collection(db, 'notifications'),
-          where('userId', '==', r.rid),
-          where('requestId', '==', id)
-        ));
-        if (!notifSnap.empty) {
-          await updateDoc(notifSnap.docs[0].ref, {
-            title: 'Request Disapproved',
-            message: 'Your request for ' + r.service + ' (Ref: ' + id + ') has been disapproved. Reason: ' + reason,
-            read: false,
-            createdAt: serverTimestamp()
-          });
-        } else {
-          await setDoc(doc(db, 'notifications', r.rid + '_' + Date.now()), {
-            userId: r.rid,
-            title: 'Request Disapproved',
-            message: 'Your request for ' + r.service + ' (Ref: ' + id + ') has been disapproved. Reason: ' + reason,
-            requestId: id,
-            read: false,
-            createdAt: serverTimestamp()
-          });
-        }
-      } catch (e) { console.error('Disapproval notification failed:', e); }
+    // Show custom reason modal
+    $('#disapproveReason').val('');
+    $('#disapproveReasonErr').hide().text('');
+    $('#disapproveReason').css('border-color','');
+    $('#disapproveModal').addClass('open').attr('aria-hidden','false').removeAttr('inert');
 
-      // Fetch the updated request to ensure the modal shows the latest data
-      var updatedSnap = await getDoc(doc(db, 'requests', id));
-      if (updatedSnap.exists()) {
-        var updatedData = updatedSnap.data();
-        var updatedRequest = {
-          id: id,
-          rid: updatedData.uid,
-          residentName: updatedData.residentName,
-          precinct: updatedData.precinct,
-          address: updatedData.address,
-          service: updatedData.service || '',
-          purpose: updatedData.purpose || '',
-          extra: updatedData.extra || '',
-          stage: updatedData.stage !== undefined ? +updatedData.stage : 1,
-          reason: updatedData.reason || '',
-          date: updatedData.createdAt && updatedData.createdAt.toDate ? updatedData.createdAt.toDate() : new Date()
-        };
-        // Update the local requests array with the fresh data
-        var idx = requests.findIndex(function(req) { return req.id === id; });
-        if (idx !== -1) {
-          requests[idx] = updatedRequest;
-        }
-        // Refresh the modal if it's open
-        if ($('#adModal').hasClass('open') && detailId === id) {
-          openDetail(id);
-        }
+    $('#disapproveConfirmBtn').off('click.dis').on('click.dis', async function() {
+      var reason = $.trim($('#disapproveReason').val());
+      if (!reason) {
+        $('#disapproveReasonErr').text('Please provide a reason for disapproval.').css('display','block');
+        $('#disapproveReason').css('border-color','#b42318');
+        return;
       }
-
+      $('#disapproveModal').removeClass('open').attr('aria-hidden','true').attr('inert','');
       try {
-        var res = resOf(r);
-        var userSnap = await getDoc(doc(db, 'users', r.rid));
-        var userData = userSnap.exists() ? userSnap.data() : {};
-        var email = userData.email || null;
-        var phone = userData.phone || null;
-
-        // Add in-app notification for all users
-        await setDoc(doc(db, 'notifications', r.rid + '_' + Date.now()), {
-          userId: r.rid,
-          title: 'Request Disapproved',
-          message: 'Your request for ' + r.service + ' (Ref: ' + id + ') has been disapproved. Reason: ' + reason,
-          requestId: id,
-          read: false,
-          createdAt: serverTimestamp()
-        });
-
-        // Send email notification for users with email
-        if (email) {
-          await sendDisapproved({ toEmail: email, toName: res.name, refNumber: id, service: r.service, reason: reason });
+        var batch = writeBatch(db);
+        batch.update(doc(db, 'requests', id), { stage: 0, reason: reason, updatedAt: serverTimestamp() });
+        batch.update(doc(db, 'tracking', id), { stage: 0, reason: reason });
+        await batch.commit();
+        toast(id + ' → Disapproved', 'error');
+        try {
+          var notifSnap = await getDocs(query(collection(db, 'notifications'), where('userId', '==', r.rid), where('requestId', '==', id)));
+          if (!notifSnap.empty) {
+            await updateDoc(notifSnap.docs[0].ref, { title: 'Request Disapproved', message: 'Your request for ' + r.service + ' (Ref: ' + id + ') has been disapproved. Reason: ' + reason, read: false, createdAt: serverTimestamp() });
+          } else {
+            await setDoc(doc(db, 'notifications', r.rid + '_' + Date.now()), { userId: r.rid, title: 'Request Disapproved', message: 'Your request for ' + r.service + ' (Ref: ' + id + ') has been disapproved. Reason: ' + reason, requestId: id, read: false, createdAt: serverTimestamp() });
+          }
+        } catch (e) { console.error('Disapproval notification failed:', e); }
+        var updatedSnap = await getDoc(doc(db, 'requests', id));
+        if (updatedSnap.exists()) {
+          var updatedData = updatedSnap.data();
+          var updatedRequest = { id: id, rid: updatedData.uid, residentName: updatedData.residentName, precinct: updatedData.precinct, address: updatedData.address, service: updatedData.service || '', purpose: updatedData.purpose || '', extra: updatedData.extra || '', stage: updatedData.stage !== undefined ? +updatedData.stage : 1, reason: updatedData.reason || '', date: updatedData.createdAt && updatedData.createdAt.toDate ? updatedData.createdAt.toDate() : new Date() };
+          var idx = requests.findIndex(function(req) { return req.id === id; });
+          if (idx !== -1) requests[idx] = updatedRequest;
+          if ($('#adModal').hasClass('open') && detailId === id) openDetail(id);
         }
-      } catch (e) { console.error('Disapproval notification failed:', e); }
-    } catch (err) {
-      console.error('Disapprove failed:', err);
-      toast('Could not disapprove the request. Please try again.');
-    }
+        try {
+          var res = resOf(r);
+          var userSnap = await getDoc(doc(db, 'users', r.rid));
+          var userData = userSnap.exists() ? userSnap.data() : {};
+          var email = userData.email || null;
+          if (email) await sendDisapproved({ toEmail: email, toName: res.name, refNumber: id, service: r.service, reason: reason });
+        } catch (e) { console.error('Disapproval notification failed:', e); }
+      } catch (err) {
+        console.error('Disapprove failed:', err);
+        toast('Could not disapprove the request. Please try again.', 'error');
+      }
+    }); // end disapproveConfirmBtn click
   }
 
   // Generate PDF Report
@@ -679,7 +734,7 @@ $(function () {
     doc.text('LokaLink E-Services · Barangay San Jose · City of Biñan, Laguna', pageW / 2, pageH - 4, { align: 'center' });
 
     doc.save('LokaLink-Report-' + monthName.replace(' ', '-') + '.pdf');
-    toast('PDF report for ' + monthName + ' downloaded!');
+    toast('PDF report for ' + monthName + ' downloaded!', 'success');
   });
 
   // Edit Resident - close
@@ -693,7 +748,7 @@ $(function () {
     var id = $(this).data('edit-resident');
     try {
       var snap = await getDoc(doc(db, 'users', id));
-      if (!snap.exists()) return toast('Resident not found.');
+      if (!snap.exists()) return toast('Resident not found.', 'error');
       var d = snap.data();
       $('#adEditResidentId').val(id);
       $('#adEditFirst').val(d.firstName || '');
@@ -707,7 +762,7 @@ $(function () {
       $('body').css('overflow', 'hidden');
     } catch(e) {
       console.error(e);
-      toast('Could not load resident data.');
+      toast('Could not load resident data.', 'error');
     }
   });
 
@@ -736,7 +791,7 @@ $(function () {
         sex: sex,
         address: address
       });
-      toast('Resident profile updated!');
+      toast('Resident profile updated!', 'success');
       $('#adEditResidentModal').removeClass('open').attr('aria-hidden', 'true');
       $('body').css('overflow', '');
     } catch(e) {
@@ -753,19 +808,47 @@ $(function () {
     var name = $(this).data('name');
     var isDisabled = $(this).data('disabled') === true || $(this).data('disabled') === 'true';
     var action = isDisabled ? 'enable' : 'disable';
-    if (!confirm('Are you sure you want to ' + action + ' the account of ' + name + '?')) return;
-    try {
-      await updateDoc(doc(db, 'users', id), {
-        accountStatus: isDisabled ? 'verified' : 'disabled',
-        isActive: isDisabled ? true : false
-      });
-      toast(name + '\'s account has been ' + action + 'd.');
-    } catch(e) {
-      console.error(e);
-      toast('Could not ' + action + ' account. Please try again.');
-    }
+    showConfirm(
+      (isDisabled ? 'Enable' : 'Disable') + ' Account',
+      'Are you sure you want to ' + action + ' the account of ' + name + '?',
+      async function() {
+        try {
+          await updateDoc(doc(db, 'users', id), {
+            accountStatus: isDisabled ? 'verified' : 'disabled',
+            isActive: isDisabled ? true : false
+          });
+          toast(name + '\'s account has been ' + action + 'd.', 'success');
+        } catch(e) {
+          console.error(e);
+          toast('Could not ' + action + ' account. Please try again.', 'error');
+        }
+      }, action === 'disable');
   });
 
+  // Delete Resident fully (Auth + Firestore)
+  $(document).on('click', '[data-delete-resident]', function() {
+    var id = $(this).data('delete-resident');
+    var email = $(this).data('email');
+    var name = $(this).data('name');
+    showConfirm(
+      'Delete Account',
+      'Permanently delete ' + name + '? This removes their account from the system completely and cannot be undone.',
+      async function() {
+        try {
+          var res = await fetch('https://us-central1-lokalink-project.cloudfunctions.net/deleteUserAccount', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ uid: id, email: email })
+          });
+          var data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Failed to delete');
+          toast(name + ' has been permanently deleted.', 'success');
+        } catch(e) {
+          console.error('Delete failed:', e);
+          toast('Could not delete account. Please try again.', 'error');
+        }
+      }, true);
+  });
   $(document).on('click', '[data-advance]', function () { advance($(this).data('advance')); });
   $(document).on('click', '[data-disapprove]', function () { disapprove($(this).data('disapprove')); });
   $(document).on('click', '[data-verify]', async function () {
@@ -773,10 +856,10 @@ $(function () {
     if (!r) return;
     try {
       await updateDoc(doc(db, 'users', r.id), { accountStatus: 'verified' });
-      toast(r.name + ' is now verified');
+      toast(r.name + ' is now verified', 'success');
     } catch (err) {
       console.error('Verify failed:', err);
-      toast('Could not verify this resident. Please try again.');
+      toast('Could not verify this resident. Please try again.', 'error');
     }
   });
 
@@ -833,19 +916,11 @@ $(function () {
       }
 
       var next = r.stage >= 1 && r.stage <= 4 ? stages[r.stage - 1].next : null;
-      var noPhoto = !photoURL;
 
       html += '</div></div>';
 
-      if (noPhoto && r.stage >= 1 && r.stage <= 4) {
-        html += '<div style="background:#fde8e8;border:1px solid #fcc;border-radius:12px;padding:12px 16px;margin-top:16px;font-size:12.5px;color:#b42318;font-weight:600;display:flex;align-items:center;gap:8px">' +
-          '<svg viewBox="0 0 24 24" style="font-size:16px;flex-shrink:0"><circle cx="12" cy="12" r="9"/><path d="M12 7v5M12 16v.5"/></svg>' +
-          'This resident has not uploaded a photo. Verify identity before approving.' +
-          '</div>';
-      }
-
       html += '<div class="ad-detail-foot"><button class="ad-btn ghost" id="adClose">Close</button>' +
-        (!isInactive && next ? '<button class="ad-btn"' + (noPhoto ? ' disabled title="Resident has no photo uploaded"' : '') + ' data-advance="' + r.id + '">' + next + '</button>' : '') +
+        (!isInactive && next ? '<button class="ad-btn" data-advance="' + r.id + '">' + next + '</button>' : '') +
         (!isInactive && r.stage >= 1 && r.stage <= 2 ? '<button class="ad-btn danger" data-disapprove="' + r.id + '">Disapprove</button>' : '') +
         '</div>';
 
@@ -861,7 +936,22 @@ $(function () {
   }
 
   $(document).on('click', '[data-view-req]', function () { openDetail($(this).data('view-req')); });
-  $(document).on('click', '#adClose, .ovl-close', closeOvl);
+  $(document).on('click', '#adClose', closeOvl);
+  $(document).on('click', '.ovl-close', function() {
+    var $ovl = $(this).closest('.ovl');
+    if ($ovl.length) {
+      $ovl.removeClass('open').attr('aria-hidden','true').attr('inert','');
+    } else {
+      closeOvl();
+    }
+  });
   $('#adModal').on('mousedown', function (e) { if (e.target === this) closeOvl(); });
+  $(document).on('mousedown', '.ovl', function(e) {
+    if (e.target === this) {
+      $(this).removeClass('open').attr('aria-hidden','true').attr('inert','');
+      if ($(this).attr('id') === 'adModal') detailId = null;
+    }
+  });
   $(document).on('keydown', function (e) { if (e.key === 'Escape') closeOvl(); });
 });
+

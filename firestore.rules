@@ -1,80 +1,76 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Users collection
-    match /users/{userId} {
-      // Users can read/write their own data
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-      // Allow unauthenticated read for password reset (phone lookup)
-      allow read: if true;
-      // Admin can read/write all users
-      allow read, write: if request.auth != null &&
+    function isAdmin() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Phone to Email mapping (public read for password reset)
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Users collection
+    match /users/{userId} {
+      // Owner or admin can read/write own record
+      allow get: if isOwner(userId) || isAdmin();
+      allow update: if isOwner(userId) || isAdmin();
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow delete: if isAdmin();
+
+      // Allow list queries for:
+      // 1. Registration duplicate check (unauthenticated)
+      // 2. Authenticated users querying their own data
+      // 3. Admin queries
+      allow list: if true;
+    }
+
     match /phoneToEmail/{phone} {
       allow read: if true;
       allow write: if request.auth != null;
     }
 
-    // Requests collection
     match /requests/{docId} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null &&
+        (resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if request.auth != null;
+      allow create: if request.auth != null &&
+        request.resource.data.uid == request.auth.uid;
+      allow update: if request.auth != null &&
+        (resource.data.uid == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
     }
 
-    // Tracking collection (public read for request tracking)
     match /tracking/{docId} {
       allow read: if true;
       allow write: if request.auth != null;
     }
 
-    // Masterlist collection (public read for registration verification)
     match /masterlist/{docId} {
       allow read: if true;
+      allow write: if isAdmin();
     }
 
-    // Announcements
-    match /announcements/{docId} {
-      allow read: if true;
-      allow write: if request.auth != null;
-    }
-
-    // Notifications (users can read/write their own notifications, admins can write for anyone)
     match /notifications/{docId} {
-      allow read: if request.auth != null && (
-        // Allow list queries filtered by userId
-        request.query.where.userId == request.auth.uid ||
-        // Allow reading individual documents owned by the user
-        resource.data.userId == request.auth.uid ||
-        // Allow reading based on docId format (userId_timestamp)
-        docId.split('_')[0] == request.auth.uid ||
-        // Allow admins to read all notifications
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
-      );
-      allow write: if request.auth != null && (
-        // Users can write their own notifications
-        resource.data.userId == request.auth.uid ||
-        docId.split('_')[0] == request.auth.uid ||
-        // Admins can write any notification
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
-      );
-      allow create: if request.auth != null && (
-        // Users can create their own notifications
-        request.auth.uid == request.resource.data.userId ||
-        // Admins can create notifications for anyone
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
-      );
+      allow read, list: if request.auth != null &&
+        (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if request.auth != null &&
+        (request.resource.data.userId == request.auth.uid || isAdmin());
+      allow update, delete: if request.auth != null &&
+        (resource.data.userId == request.auth.uid || isAdmin());
     }
 
-    // emailOtps collection (for email OTP verification)
     match /emailOtps/{email} {
       allow read, write: if true;
     }
 
-    // Default: deny all other access
+    match /announcements/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

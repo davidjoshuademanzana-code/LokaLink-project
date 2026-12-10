@@ -133,7 +133,13 @@ svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-lin
 .field input,.field select{width:100%;height:46px;padding:0 15px;border:1px solid var(--line);border-radius:14px;background:var(--bg);font:600 13.5px 'Inter',sans-serif;color:var(--green-900);outline:none;transition:.2s}
 .field input[readonly]{cursor:default}
 .field input:not([readonly]):focus,.field select:focus{border:2px solid var(--green-700);padding:0 14px;background:#fff}
-.field input.error,.field select.error,.field textarea.error{border-color:#b42318;background:#fff7f6}
+/* Inline field error messages */
+.field-err{display:none;color:#b42318;font-size:11.5px;margin-top:4px;font-weight:500}
+.field-err.show{display:block}
+.field-err.err-block{display:none;background:#fde8e8;color:#b42318;border:1px solid #f5c6c6;border-radius:8px;padding:10px 12px;font-size:12px;font-weight:600;margin-top:8px;line-height:1.6}
+.field-err.err-block.show{display:block}
+.field input.error,.field select.error,.field textarea.error{border-color:#b42318!important;background:#fff7f6}
+.field input.valid,.field select.valid,.field textarea.valid{border-color:#166534}
 .summary{margin-top:22px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .summary div{display:flex;padding:0 16px;height:41px;align-items:center;font-size:12px;font-weight:600}
 .summary div+div{border-top:1px solid var(--line)}
@@ -175,6 +181,15 @@ svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-lin
 .err{color:#b42318!important;font-size:12.5px;margin-top:8px}
 .err:empty{display:none}
 .hint{font-size:10.5px;color:var(--muted);margin-top:8px}
+
+/* OTP Box Design */
+.otp-boxes{display:flex;justify-content:center;gap:10px;margin:24px 0 8px}
+.otp-box{width:52px;height:64px;border-radius:14px;border:2px solid #dde3de;background:#f0f2f0;font-size:26px;font-weight:700;text-align:center;color:var(--green-900);outline:none;transition:.15s;-moz-appearance:textfield}
+.otp-box::-webkit-outer-spin-button,.otp-box::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.otp-box:focus{border-color:var(--green-700);background:#fff;box-shadow:0 0 0 3px rgba(22,101,52,.12)}
+.otp-box.filled{border-color:var(--green-700);background:#f0f7f2}
+.otp-box.error{border-color:#b42318;background:#fff7f6}
+.otp-verify-btn{border-radius:999px!important;font-size:16px!important;font-weight:700!important;padding:16px!important}
 .divider{height:1px;background:var(--line);margin:22px 0 0}
 .t-search{display:flex;gap:12px}
 .t-search .box{position:relative;flex:1}
@@ -251,8 +266,37 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* Toast */
-#toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,30px);background:var(--green-900);color:#fff;padding:14px 22px;border-radius:14px;font-size:14px;opacity:0;pointer-events:none;transition:.3s;z-index:99}
+#toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,30px);background:var(--green-900);color:#fff;padding:14px 22px;border-radius:14px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.3s;z-index:9999;display:flex;align-items:center;gap:10px;max-width:420px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.toast-error{background:#b42318}
+#toast.toast-warning{background:#92400e}
+#toast.toast-success{background:#166534}
+#toast.toast-info{background:#1e40af}
+
+/* Notification items */
+.notif-list{display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.notif-item{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:#fff;cursor:pointer;transition:.2s}
+.notif-item:hover{background:#f5faf6;border-color:#bcd5c3}
+.notif-item.unread{background:#f0f7f2;border-color:#a7cfb1}
+.notif-item .notif-icon{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:16px}
+.notif-item .notif-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+.notif-item .notif-body{flex:1;min-width:0}
+.notif-item .notif-title{font-size:13px;font-weight:700;color:var(--green-900);line-height:1.3}
+.notif-item .notif-msg{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5}
+.notif-item .notif-time{font-size:11px;color:#9aab9f;margin-top:5px}
+.notif-item .notif-dot{width:8px;height:8px;border-radius:50%;background:var(--green-700);flex-shrink:0;margin-top:5px}
+.notif-item.notif-read .notif-dot{background:transparent}
+/* Type-specific icon colors */
+.notif-item.notif-submitted .notif-icon{background:#fef3c7;color:#d97706}
+.notif-item.notif-approved .notif-icon{background:#e3f1e6;color:#166534}
+.notif-item.notif-ready .notif-icon{background:#d1fae5;color:#059669}
+.notif-item.notif-released .notif-icon{background:#e3f1e6;color:#166534}
+.notif-item.notif-disapproved .notif-icon{background:#fde8e8;color:#b42318}
+.notif-item.notif-disapproved .notif-title{color:#b42318}
+.notif-item.notif-cancelled .notif-icon{background:#f3f4f6;color:#6b7280}
+/* Unread dot pulse */
+.notif-item.unread .notif-dot{animation:pulse-dot 2s infinite}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
 
 @media(max-width:1000px){
   .nav{display:none}
@@ -329,6 +373,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .my-req-cancel:hover{background:#fde8e8}
 .my-req-empty{text-align:center;padding:48px 20px;color:var(--muted)}
 .my-req-empty svg{font-size:36px;margin-bottom:12px;opacity:.4}
-.notif-item{padding:14px;border-radius:12px;margin-bottom:10px;border:1px solid var(--line);transition:.2s}
-.notif-item:hover{border-color:var(--green-300)}
+/* Confirm modal on top of everything */
+#confirmModal{z-index:200!important}
+/* Shake animation for blocked close */
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.dialog{transition:transform .1s}
 .chip.info{background:#d9e8fb;color:#1c4d8f}
