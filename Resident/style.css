@@ -138,6 +138,8 @@ svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-lin
 .field-err.show{display:block}
 .field-err.err-block{display:none;background:#fde8e8;color:#b42318;border:1px solid #f5c6c6;border-radius:8px;padding:10px 12px;font-size:12px;font-weight:600;margin-top:8px;line-height:1.6}
 .field-err.err-block.show{display:block}
+.disabled-modal-icon{width:64px;height:64px;border-radius:50%;background:#fde8e8;color:#b42318;display:grid;place-items:center;margin:0 auto 16px}
+.disabled-modal-icon svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .field input.error,.field select.error,.field textarea.error{border-color:#b42318!important;background:#fff7f6}
 .field input.valid,.field select.valid,.field textarea.valid{border-color:#166534}
 .summary{margin-top:22px;border:1px solid var(--line);border-radius:16px;overflow:hidden}

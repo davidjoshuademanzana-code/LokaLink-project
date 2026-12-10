@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/logo.png">
-<link rel="stylesheet" href="/Resident/style.css?v=19">
+<link rel="stylesheet" href="/Resident/style.css?v=20">
 </head>
 <body>
 
@@ -157,6 +157,22 @@
   </div>
 </div>
 
+<!-- Disabled account notice -->
+<div class="ovl" id="disabledModal" aria-hidden="true">
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dmTitle" style="max-width:420px">
+    <div class="m-head">
+      <div><div class="m-step" style="color:#b42318">ACCOUNT NOTICE</div><h3 id="dmTitle" style="color:#b42318">Your Account has been disabled</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body" style="text-align:center">
+      <div class="disabled-modal-icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      </div>
+      <p style="font-size:14px;line-height:1.6;color:var(--muted)">Your account has been disabled by the barangay administrator. Please contact the barangay office for assistance.</p>
+    </div>
+  </div>
+</div>
+
 <!-- Forgot password modal -->
 <div class="ovl" id="forgotModal" aria-hidden="true">
   <div class="dialog w620" role="dialog" aria-modal="true" aria-labelledby="fpTitle">
@@ -287,7 +303,7 @@
         <div class="field"><label for="rgPrecinct">Precinct number</label><input id="rgPrecinct" placeholder="e.g. 1234A" maxlength="20"><span class="field-err" id="rgPrecinctErr"></span></div>
         <div class="row2">
           <div class="field"><label for="rgBirth">Birthday</label><input id="rgBirth" type="date"><span class="field-err" id="rgBirthErr"></span></div>
-          <div class="field"><label for="rgSex">Sex</label><select id="rgSex"><option value="">Select</option><option>Female</option><option>Male</option><option>Prefer not to say</option></select><span class="field-err" id="rgSexErr"></span></div>
+          <div class="field"><label for="rgSex">Sex</label><select id="rgSex"><option value="">Select</option><option>Female</option><option>Male</option></select><span class="field-err" id="rgSexErr"></span></div>
         </div>
         <div class="field"><label for="rgAddress">Complete Barangay San Jose address</label><textarea id="rgAddress" placeholder="e.g. 123 Rizal St., Barangay San Jose, Biñan, Laguna" maxlength="300" style="min-height:70px"></textarea><span class="field-err" id="rgAddressErr"></span></div>
         <div class="divider"></div>
@@ -417,7 +433,6 @@
               <option value="">Select</option>
               <option>Female</option>
               <option>Male</option>
-              <option>Prefer not to say</option>
             </select>
           </div>
         </div>

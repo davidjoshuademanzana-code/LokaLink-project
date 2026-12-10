@@ -155,13 +155,13 @@ $(function () {
         // Not an admin — sign out and show error
         await signOut(auth);
         showApp(false);
-        adErr("This account doesn't have admin access.");
+        adErr("This account does not have admin access.");
       }
     } catch (err) {
       console.error('Admin check failed:', err);
       await signOut(auth);
       showApp(false);
-      adErr("This account doesn't have admin access.");
+      adErr("This account does not have admin access.");
     }
   });
 
@@ -173,7 +173,7 @@ $(function () {
   $('#adLoginForm').on('submit', async function (e) {
     e.preventDefault();
     var form = this, email = $.trim($('#adEmail').val()).toLowerCase(), pass = $('#adPass').val();
-    if (!/^\S+@\S+\.\S+$/.test(email)) return adErr('Error: This account does not have an admin access.');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return adErr('This account does not have admin access.');
     if (!pass) return adErr('Enter your password.');
     if (!isFirebaseConfigured) return adErr('Firebase is not configured yet.');
     var $btn = $(form).find('[type="submit"]').prop('disabled', true);
@@ -187,16 +187,9 @@ $(function () {
       if (err.code === 'auth/too-many-requests') {
         msg = 'Too many attempts. Please try again later.';
       } else if (err.code === 'auth/invalid-credential') {
-        try {
-          var userSnap = await getDocs(query(collection(db, 'users'), where('email', '==', email)));
-          msg = userSnap.empty
-            ? 'Error: This account does not have an admin access.'
-            : 'Incorrect email or password.';
-        } catch (e) {
-          msg = 'Incorrect email or password.';
-        }
+        msg = 'This account does not have admin access.';
       } else {
-        msg = 'Incorrect email or password.';
+        msg = 'This account does not have admin access.';
       }
       adErr(msg);
     } finally {

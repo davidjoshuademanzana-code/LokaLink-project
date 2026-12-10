@@ -41,6 +41,7 @@ $(function () {
   var myRequestsUnsub = null;
   var notificationsUnsub = null;
   var trackingUnsub = null;
+  var statusUnsub = null;
   var lastNotifCount = 0;
   var firstNotifLoad = true;
 
@@ -159,6 +160,21 @@ $(function () {
     }
   }
 
+  // Show the centered disabled-account notice (blurred backdrop via .ovl)
+  function showAccountDisabled() {
+    openOvl('#disabledModal');
+  }
+
+  // Real-time watcher: auto sign out if the account gets disabled while the resident is on the site
+  function watchAccountStatus(uid) {
+    if (statusUnsub) { statusUnsub(); statusUnsub = null; }
+    statusUnsub = onSnapshot(doc(db, 'users', uid), function (snap) {
+      if (snap.exists() && snap.data().accountStatus === 'disabled') {
+        signOut(auth).then(showAccountDisabled).catch(function (e) { console.error('Disabled sign-out failed:', e); });
+      }
+    }, function (err) { console.error('Account status listener error:', err); });
+  }
+
   function openModal(i) {
     if (!user) { toast('Please sign in or register to request a document.', 'info'); openOvl('#signinModal'); return; }
     if (user.role === 'admin') { toast('Admin accounts cannot request documents. Please use the Admin portal.', 'warning'); return; }
@@ -166,8 +182,7 @@ $(function () {
     checkUserAccess().then(function(access) {
       if (!access.allowed) {
         if (access.reason === 'disabled') {
-          openOvl('#signinModal');
-          $('#siPassErr').text(access.message).addClass('show');
+          showAccountDisabled();
         } else if (access.reason === 'admin') {
           openOvl('#signinModal');
           $('#siPassErr').text(access.message).addClass('show');
@@ -1360,8 +1375,7 @@ $(function () {
     const access = await checkUserAccess();
     if (!access.allowed) {
       if (access.reason === 'disabled') {
-        openOvl('#signinModal');
-        $('#siPassErr').text(access.message).addClass('show');
+        showAccountDisabled();
       } else if (access.reason === 'admin') {
         openOvl('#signinModal');
         $('#siPassErr').text(access.message).addClass('show');
@@ -1563,8 +1577,7 @@ $(function () {
     const access = await checkUserAccess();
     if (!access.allowed) {
       if (access.reason === 'disabled') {
-        openOvl('#signinModal');
-        $('#siPassErr').text(access.message).addClass('show');
+        showAccountDisabled();
       } else if (access.reason === 'admin') {
         openOvl('#signinModal');
         $('#siPassErr').text(access.message).addClass('show');
@@ -1605,8 +1618,7 @@ $(function () {
     var access = await checkUserAccess();
     if (!access.allowed) {
       if (access.reason === 'disabled') {
-        openOvl('#signinModal');
-        $('#siPassErr').text(access.message).addClass('show');
+        showAccountDisabled();
       } else if (access.reason === 'admin') {
         openOvl('#signinModal');
         $('#siPassErr').text(access.message).addClass('show');
@@ -1653,8 +1665,7 @@ $(function () {
     const access = await checkUserAccess();
     if (!access.allowed) {
       if (access.reason === 'disabled') {
-        openOvl('#signinModal');
-        $('#siPassErr').text(access.message).addClass('show');
+        showAccountDisabled();
       } else if (access.reason === 'admin') {
         openOvl('#signinModal');
         $('#siPassErr').text(access.message).addClass('show');
@@ -1711,8 +1722,7 @@ $(function () {
     var access = await checkUserAccess();
     if (!access.allowed) {
       if (access.reason === 'disabled') {
-        openOvl('#signinModal');
-        $('#siPassErr').text(access.message).addClass('show');
+        showAccountDisabled();
       } else if (access.reason === 'admin') {
         openOvl('#signinModal');
         $('#siPassErr').text(access.message).addClass('show');
@@ -1871,11 +1881,7 @@ $(function () {
     // Block disabled accounts
     if (data.accountStatus === 'disabled') {
       await signOut(auth);
-      openOvl('#signinModal');
-      $('#siEmailErr').text('').removeClass('show');
-      $('#siPassErr').text('Your account has been disabled. Please contact the barangay office.').addClass('show');
-      $('#siPass').addClass('error');
-      $('#siErr').text('').removeAttr('style');
+      showAccountDisabled();
       return;
     }
 
@@ -1888,6 +1894,9 @@ $(function () {
       photoURL: data.photoURL || '',
       role: data.role || 'resident'
     });
+
+    // Watch for the account being disabled while the resident is on the site
+    watchAccountStatus(firebaseUser.uid);
 
     // Update active requests badge
     try {
@@ -1962,6 +1971,7 @@ $(function () {
     if (!firebaseUser) {
       setUser(null);
       if (notificationsUnsub) { notificationsUnsub(); notificationsUnsub = null; }
+      if (statusUnsub) { statusUnsub(); statusUnsub = null; }
       lastNotifCount = 0;
       firstNotifLoad = true;
       return;
@@ -1971,8 +1981,7 @@ $(function () {
       if (!access.allowed) {
         setUser(null);
         if (access.reason === 'disabled') {
-          openOvl("#signinModal");
-          $("#siPassErr").text(access.message).addClass("show");
+          showAccountDisabled();
         } else if (access.reason === 'admin') {
           openOvl("#signinModal");
           $("#siPassErr").text(access.message).addClass("show");
@@ -2002,7 +2011,7 @@ $(function () {
       await signOut(auth);
       closeModal();
       closeOvl();
-      toast('You have been logged out.', 'info');
+      toast('You have been logged out.', 'success');
     } catch (error) {
       toast('Unable to log out. Please try again.', 'error');
       console.error(error);
@@ -2560,9 +2569,7 @@ $(function () {
       // Step 6-7: Check account status — disabled check BEFORE anything else
       if (profileData.accountStatus === 'disabled') {
         await signOut(auth);
-        $('#siEmailErr').text('').removeClass('show');
-        $('#siPassErr').text('Your account has been disabled. Please contact the barangay office.').addClass('show');
-        $('#siPass').addClass('error');
+        showAccountDisabled();
         return;
       }
 
