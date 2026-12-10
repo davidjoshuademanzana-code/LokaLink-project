@@ -7,7 +7,8 @@ import {
   onAuthStateChanged,
   sendPasswordResetEmail,
   sendEmailVerification,
-  updateProfile
+  updateProfile,
+  deleteUser
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 import {
   doc,
@@ -779,6 +780,14 @@ $(function () {
     }
   });
 
+  // Allow Enter key to trigger Continue button click (with validation)
+  $('#registerForm').on('keydown', function(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $('#rgNextBtn').click();
+    }
+  });
+
   // Continue button � validate Step 1 then proceed
   $('#rgNextBtn').on('click', async function() {
     console.log('Continue button clicked');
@@ -1271,19 +1280,17 @@ $(function () {
         await createAccount(f, data.secure_url);
       } catch(e) {
         console.error('Photo upload error:', e);
-        $('#rgPhotoErr').text('Failed to create an account, please try again.');
+        $('#rgPhotoErr').text(e.message || 'Failed to create an account, please try again.');
         $btn.prop('disabled', false).text('Create Account');
       }
     });
   }
 
+
   async function createAccount(f, photoURL) {
     if (!isFirebaseConfigured) { $('#rgErr').text('Firebase is not configured yet.').attr('style', 'color: #b42318 !important;'); return; }
     try {
       var loginEmail = f.usePhone ? f.phone.replace(/^0/, '') + '@phone.lokalink.com' : f.email;
-
-      // Duplicate checks already done in Step 1 validation
-
       var credential = await createUserWithEmailAndPassword(auth, loginEmail, f.pass);
       var fullName = f.first + ' ' + f.last;
       await updateProfile(credential.user, { displayName: fullName });
@@ -1310,31 +1317,23 @@ $(function () {
         isActive: true,
         createdAt: serverTimestamp()
       });
-
-      // Save phone-to-email mapping for password reset
       if (f.usePhone) {
-        await setDoc(doc(db, "phoneToEmail", f.phone), {
-          email: loginEmail,
-          uid: credential.user.uid
-        });
+        await setDoc(doc(db, "phoneToEmail", f.phone), { email: loginEmail, uid: credential.user.uid });
       }
       await loadResidentProfile(credential.user);
       phoneVerified = false;
       rgFormData = {};
       setRgStep(3);
-
-      // Show success screen — account fully created with photo
       $('#rgPage1, #rgPage2').hide();
       if ($('#rgPhotoStep').length) $('#rgPhotoStep').remove();
       $('#registerForm').append(
-        '<div class="done" id="rgSuccess" style="padding:10px 0 0">' +
-        '<div class="tick"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div>' +
-        '<h4>Registration complete!</h4>' +
-        '<p>Welcome to LokaLink, <b>' + esc(f.first) + '</b>! Your account has been created successfully.</p>' +
-        '<button class="btn-full rg-done" type="button" style="max-width:260px;margin:24px auto 0">Get started </button>' +
+        '<div class="done" id="rgSuccess" style="padding:10px 0 0">'+
+        '<div class="tick"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div>'+
+        '<h4>Registration complete!</h4>'+
+        '<p>Welcome to LokaLink, <b>' + esc(f.first) + '</b>! Your account has been created successfully.</p>'+
+        '<button class="btn-full rg-done" type="button" style="max-width:260px;margin:24px auto 0">Get started </button>'+
         '</div>'
       );
-
       $(document).off('click.firebaseRegister', '.rg-done').on('click.firebaseRegister', '.rg-done', function() {
         $('#rgSuccess').remove();
         $('.ovl-close, #registerModal .m-close').show();
@@ -1348,11 +1347,8 @@ $(function () {
     } catch (error) {
       console.error("Registration error:", error);
       var message = 'Failed to create an account, please try again.';
-      if (error.code === 'auth/email-already-in-use') {
-        message = 'An account with this email already exists. Please sign in or use a different email.';
-      } else if (error.code === 'auth/weak-password') {
-        message = 'Password must be at least 8 characters.';
-      }
+      if (error.code === 'auth/email-already-in-use') message = 'An account with this email already exists. Please sign in instead.';
+      else if (error.code === 'auth/weak-password') message = 'Password must be at least 8 characters.';
       if (f.usePhone) {
         $('#rgOtpErr').text(message).attr('style', 'color: #b42318 !important;');
         $('#rgOtp').addClass('error');
@@ -1361,8 +1357,8 @@ $(function () {
         if ($('#rgPhotoStep').length) { $('#rgPhotoStep').remove(); $('.ovl-close, #registerModal .m-close').show(); $('#rgPage1').show(); setRgStep(1); }
       }
     }
-
   }
+
 
 
   // My Requests

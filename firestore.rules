@@ -14,17 +14,18 @@ service cloud.firestore {
 
     // Users collection
     match /users/{userId} {
-      // Owner or admin can read/write own record
+      // Read: owner, admin, or list queries (for duplicate checks)
       allow get: if isOwner(userId) || isAdmin();
-      allow update: if isOwner(userId) || isAdmin();
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow delete: if isAdmin();
-
-      // Allow list queries for:
-      // 1. Registration duplicate check (unauthenticated)
-      // 2. Authenticated users querying their own data
-      // 3. Admin queries
       allow list: if true;
+
+      // Create: authenticated user creating their own document
+      allow create: if request.auth != null && request.auth.uid == userId;
+
+      // Update: owner or admin
+      allow update: if isOwner(userId) || isAdmin();
+
+      // Delete: admin only
+      allow delete: if isAdmin();
     }
 
     match /phoneToEmail/{phone} {
