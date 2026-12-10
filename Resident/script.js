@@ -88,7 +88,7 @@ $(function () {
     );
   });
 
-  // Toast helper � type: 'success' | 'error' | 'warning' | 'info'
+  // Toast helper ï¿½ type: 'success' | 'error' | 'warning' | 'info'
   var toastTimer;
   function toast(msg, type) {
     var $t = $('#toast');
@@ -425,7 +425,7 @@ $(function () {
       trackingUnsub = null;
     }
   }
-  // ovl-close buttons — if on photo upload step, show error and cancel
+  // ovl-close buttons â€” if on photo upload step, show error and cancel
   $(document).on('click', '.ovl-close', function() {
     if ($('#registerModal').hasClass('open') && $('#rgPhotoStep').length) {
       // Close panel first
@@ -439,7 +439,7 @@ $(function () {
     closeOvl();
   });
 
-  // Backdrop click — if on photo upload step, show error and cancel
+  // Backdrop click â€” if on photo upload step, show error and cancel
   $(document).on('mousedown', '.ovl', function (e) {
     if (e.target !== this) return;
     if ($(this).attr('id') === 'registerModal' && $('#rgPhotoStep').length) {
@@ -454,7 +454,7 @@ $(function () {
     closeOvl();
   });
 
-  // Escape key — if on photo upload step, show error and cancel
+  // Escape key â€” if on photo upload step, show error and cancel
   $(document).on('keydown', function (e) {
     if (e.key === 'Escape') {
       if ($('#registerModal').hasClass('open') && $('#rgPhotoStep').length) {
@@ -565,7 +565,7 @@ $(function () {
   // Auto-clear field errors on user input
   $(document).on('input change', '#rgFirst', function() {
     var v = $.trim($(this).val());
-    var nameRegex = /^[a-zA-Z�-��-��-�\s\-'\.]+$/;
+    var nameRegex = /^[a-zA-Zï¿½-ï¿½ï¿½-ï¿½ï¿½-ï¿½\s\-'\.]+$/;
     if (!v) fieldErr('rgFirstErr','First name is required.');
     else if (v.length < 2) fieldErr('rgFirstErr','At least 2 characters.');
     else if (!nameRegex.test(v)) fieldErr('rgFirstErr','Letters only, no numbers or symbols.');
@@ -573,7 +573,7 @@ $(function () {
   });
   $(document).on('input change', '#rgLast', function() {
     var v = $.trim($(this).val());
-    var nameRegex = /^[a-zA-Z�-��-��-�\s\-'\.]+$/;
+    var nameRegex = /^[a-zA-Zï¿½-ï¿½ï¿½-ï¿½ï¿½-ï¿½\s\-'\.]+$/;
     if (!v) fieldErr('rgLastErr','Last name is required.');
     else if (v.length < 2) fieldErr('rgLastErr','At least 2 characters.');
     else if (!nameRegex.test(v)) fieldErr('rgLastErr','Letters only, no numbers or symbols.');
@@ -603,8 +603,8 @@ $(function () {
     var addr = v.toLowerCase();
     if (!v) fieldErr('rgAddressErr','Address is required.');
     else if (v.length < 10) fieldErr('rgAddressErr','Please enter a more complete address.');
-    else if (!addr.includes('san jose') && !addr.includes('binan') && !addr.includes('bi�an'))
-      fieldErr('rgAddressErr','Address must be within Barangay San Jose, Bi�an.');
+    else if (!addr.includes('san jose') && !addr.includes('binan') && !addr.includes('biï¿½an'))
+      fieldErr('rgAddressErr','Address must be within Barangay San Jose, Biï¿½an.');
     else fieldErr('rgAddressErr','');
   });
   $(document).on('input', '#rgEmail', function() {
@@ -806,7 +806,7 @@ $(function () {
     }
   });
 
-  // Continue button � validate Step 1 then proceed
+  // Continue button ï¿½ validate Step 1 then proceed
   $('#rgNextBtn').on('click', async function() {
     console.log('Continue button clicked');
     var usePhone = $('#rgUsePhone').hasClass('active');
@@ -824,7 +824,7 @@ $(function () {
       usePhone: usePhone
     };
     var errors = false;
-    var nameRegex = /^[a-zA-Z�-��-��-�\s\-'\.]+$/;
+    var nameRegex = /^[a-zA-Zï¿½-ï¿½ï¿½-ï¿½ï¿½-ï¿½\s\-'\.]+$/;
     var precinctRegex = /^[a-zA-Z0-9\-\s]+$/;
 
     // Clear all first
@@ -861,8 +861,8 @@ $(function () {
     else if (f.address.length > 300) { fieldErr('rgAddressErr','Address too long (max 300 characters).'); errors = true; }
     else {
       var addr = f.address.toLowerCase();
-      if (!addr.includes('san jose') && !addr.includes('binan') && !addr.includes('bi�an')) {
-        fieldErr('rgAddressErr','Address must be within Barangay San Jose, Bi�an, Laguna.'); errors = true;
+      if (!addr.includes('san jose') && !addr.includes('binan') && !addr.includes('biï¿½an')) {
+        fieldErr('rgAddressErr','Address must be within Barangay San Jose, Biï¿½an, Laguna.'); errors = true;
       }
     }
 
@@ -1131,7 +1131,7 @@ $(function () {
         return;
       }
 
-      // OTP correct � clear state and proceed
+      // OTP correct ï¿½ clear state and proceed
       clearOtpState(phone);
       delete otpStore[phone];
       clearOtpFromStorage(phone);
@@ -1230,7 +1230,7 @@ $(function () {
     // Remove any old photo step
     $('#rgPhotoStep').remove();
     setRgStep(3);
-    // Hide X button — cannot close without completing
+    // Hide X button â€” cannot close without completing
     $('.ovl-close, #registerModal .m-close').hide();
     // Don't block Escape - let the error handler handle it
     $(document).off('keydown.regblock');
@@ -1256,7 +1256,7 @@ $(function () {
       '<input type="file" id="rgPhoto" accept="image/*" style="display:none">' +
       '<p style="font-size:11.5px;color:var(--muted);margin-bottom:16px">Valid ID or clear selfie photo</p>' +
       '<div class="err" id="rgPhotoErr" style="text-align:center;margin-bottom:12px"></div>' +
-      '<button class="btn-full rg-photo-back" type="button" style="max-width:280px;margin:0 auto 8px;background:var(--bg);color:var(--muted);border:1px solid var(--line)">← Back</button>' +
+      '<button class="btn-full rg-photo-back" type="button" style="max-width:280px;margin:0 auto 8px;background:var(--bg);color:var(--muted);border:1px solid var(--line)">â† Back</button>' +
       '<button class="btn-full rg-submit-btn" type="button" style="max-width:280px;margin:0 auto">Create Account</button>' +
       '</div>'
     );
@@ -1295,7 +1295,7 @@ $(function () {
       $(document).off('keydown.regblock');
     });
 
-    // Create Account button — only runs after photo selected
+    // Create Account button â€” only runs after photo selected
     $(document).off('click.rgsubmit').on('click.rgsubmit', '.rg-submit-btn', async function() {
       var file = $('#rgPhoto')[0] && $('#rgPhoto')[0].files[0];
       if (!file) {
@@ -1438,7 +1438,7 @@ $(function () {
       return;
     }
     openOvl('#notificationsModal');
-    $('#notificationsList').html('<p style="text-align:center;padding:30px;color:var(--muted)">Loading notifications�</p>');
+    $('#notificationsList').html('<p style="text-align:center;padding:30px;color:var(--muted)">Loading notificationsï¿½</p>');
     try {
       var snap = await getDocs(query(
         collection(db, 'notifications'),
@@ -1607,7 +1607,7 @@ $(function () {
         html += '</div>';
       }
 
-      // Cancel button � only for stage 1
+      // Cancel button ï¿½ only for stage 1
       if (stage === 1) {
         html += '<button class="my-req-cancel" data-cancel-req="' + r.id + '"><svg viewBox="0 0 24 24" style="font-size:13px"><path d="M6 6l12 12M18 6 6 18"/></svg>Cancel this request</button>';
       }
@@ -1640,7 +1640,7 @@ $(function () {
       return;
     }
     openOvl('#myRequestsModal');
-    $('#myRequestsList').html('<p style="text-align:center;padding:30px;color:var(--muted)">Loading your requests�</p>');
+    $('#myRequestsList').html('<p style="text-align:center;padding:30px;color:var(--muted)">Loading your requestsï¿½</p>');
     try {
       // Clean up previous listener if exists
       if (myRequestsUnsub) {
@@ -1826,7 +1826,7 @@ $(function () {
   ];
 
   function fmtDate(t) {
-    return t.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + ' � ' +
+    return t.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + ' ï¿½ ' +
            t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   }
   function renderTrackingStatus(r, ref) {
@@ -1867,7 +1867,7 @@ $(function () {
       return;
     }
 
-    $('#trResult').html('<p class="hint" style="margin-top:20px">Loading status�</p>');
+    $('#trResult').html('<p class="hint" style="margin-top:20px">Loading statusï¿½</p>');
 
     trackingUnsub = onSnapshot(doc(db, 'tracking', ref), function(snap) {
       if (!snap.exists()) {
@@ -2618,7 +2618,7 @@ $(function () {
         return;
       }
 
-      // Step 6-7: Check account status — disabled check BEFORE anything else
+      // Step 6-7: Check account status â€” disabled check BEFORE anything else
       if (profileData.accountStatus === 'disabled') {
         await signOut(auth);
         showAccountDisabled();
@@ -2634,7 +2634,7 @@ $(function () {
         return;
       }
 
-      // Step 8-9: All checks passed — load profile and welcome
+      // Step 8-9: All checks passed â€” load profile and welcome
       await loadResidentProfile(credential.user);
       this.reset();
       closeOvl();
@@ -2681,5 +2681,26 @@ $(function () {
   onScroll();
 });
 
+
+  var TEST_MODE = true;
+
+  async function showPhoneOtpStep(f, photoURL) {
+    try {
+      var otp = Math.floor(100000 + Math.random() * 900000).toString();
+      otpStore[f.phone] = { otp, expires: Date.now() + 600000 };
+      if (!TEST_MODE) {
+        var r = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': TEXTBEE_API_KEY },
+          body: JSON.stringify({ recipients: ['+63' + f.phone.substring(1)], message: 'OTP: ' + otp, deviceId: TEXTBEE_DEVICE_ID })
+        });
+      } else { alert('TEST MODE - OTP: ' + otp); }
+      $('#rgPhotoStep').hide();$('#rgPage1').hide();$('#rgPage2').show();
+      $('#rgOtpDesc').text('Enter the code sent to ' + f.phone);$('#rgOtp').val('');
+      $('#rgVerifyOtp').off('click').on('click', async function() {
+        if ($('#rgOtp').val() === otp) await createAccount(f, photoURL);
+        else $('#rgOtpErr').text('Wrong').css('color', '#b42318');
+      });
+    } catch(e) { $('#rgPhotoErr').text(e.message); }
+  }
 
 

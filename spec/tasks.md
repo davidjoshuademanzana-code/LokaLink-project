@@ -1,531 +1,312 @@
 # Implementation Plan: LokaLink System Improvements
 
 ## Overview
+Complete implementation of 35+ tasks across 7 categories for LokaLink improvements. Organized with dependencies and priorities.
 
-This document outlines all implementation tasks for the LokaLink system improvements. Tasks are organized by category and include dependencies, priorities, and acceptance criteria. Total: 30+ tasks across 7 categories.
+---
 
 ## Task Dependency Graph
 
+\\\json
+{
+  "waves": [
+    {
+      "wave": 1,
+      "tasks": ["A1-add-input-placeholders", "D1-remove-numbered-badges"]
+    },
+    {
+      "wave": 2,
+      "tasks": ["A2-implement-character-limits", "D2-remove-official-badge"]
+    },
+    {
+      "wave": 3,
+      "tasks": ["A3-add-inline-errors", "D3-add-document-icon"]
+    },
+    {
+      "wave": 4,
+      "tasks": ["A4-multi-field-errors"]
+    },
+    {
+      "wave": 5,
+      "tasks": ["A5-real-time-validation"]
+    },
+    {
+      "wave": 6,
+      "tasks": ["A6-form-cleanup", "B1-uid-verification"]
+    },
+    {
+      "wave": 7,
+      "tasks": ["A7-address-validation", "B2-disabled-check"]
+    },
+    {
+      "wave": 8,
+      "tasks": ["A8-masterlist-validation", "B3-email-verification"]
+    },
+    {
+      "wave": 9,
+      "tasks": ["B4-realtime-disable", "C1-otp-attempts"]
+    },
+    {
+      "wave": 10,
+      "tasks": ["B5-auth-sequence", "C2-resend-cooldown"]
+    },
+    {
+      "wave": 11,
+      "tasks": ["B6-url-protection", "C3-otp-expiration"]
+    },
+    {
+      "wave": 12,
+      "tasks": ["B7-modal-open", "C4-refresh-bypass"]
+    },
+    {
+      "wave": 13,
+      "tasks": ["D4-pagination", "E1-media-queries"]
+    },
+    {
+      "wave": 14,
+      "tasks": ["D5-status-counts", "E2-mobile-nav"]
+    },
+    {
+      "wave": 15,
+      "tasks": ["D6-active-filter", "E3-mobile-forms"]
+    },
+    {
+      "wave": 16,
+      "tasks": ["E4-mobile-tables"]
+    },
+    {
+      "wave": 17,
+      "tasks": ["E5-mobile-modals"]
+    },
+    {
+      "wave": 18,
+      "tasks": ["F1-auto-focus"]
+    },
+    {
+      "wave": 19,
+      "tasks": ["F2-auto-scroll"]
+    },
+    {
+      "wave": 20,
+      "tasks": ["F3-submit-prevention"]
+    },
+    {
+      "wave": 21,
+      "tasks": ["G1-admin-error", "G2-profile-x-button"]
+    }
+  ]
+}
 \\\
-A1 (Placeholders) ? A2 (Char Limits) ? A3 (Inline Errors)
-                                           ?
-                                    A4 (Multi-Field Errors)
-                                           ?
-                                    A5 (Real-Time Validation)
-                                           ?
-                                    A6 (Form Cleanup)
-                                           ?
-                                    A7 (Address Validation)
-                                           ?
-                                    A8 (Masterlist Validation)
-                                           ?
-B1 (UID Verification) ? B2 (Disabled Check) ? B3 (Email Verification)
-                              ?                      ?
-                        B4 (Real-Time Disable) ? B5 (Auth Sequence)
-                              ?                      ?
-                        B6 (URL Protection) ? B7 (Modal Open)
 
-C1 (3-Attempt Limit) ? C2 (Resend Cooldown) ? C3 (OTP Expiration)
-                              ?
-                        C4 (Refresh Bypass)
-
-D1 (Remove Badges) ? D2 (Remove Banner)
-D3 (Add Icon) ? D4 (Pagination) ? D5 (Status Counts)
-                      ?
-                D6 (Active Filter)
-
-E1 (Media Queries) ? E2 (Mobile Nav) ? E3 (Forms)
-                           ?
-                     E4 (Tables) ? E5 (Modals)
-
-F1 (Auto-Focus) ? F2 (Auto-Scroll) ? F3 (Submit Prevention)
-
-G1 (Admin Error) ? G2 (Profile X Button)
-\\\
+---
 
 ## Tasks
 
-### CATEGORY A: Form Validation & Error Handling
+### Wave 1: Initial UI Cleanup & Placeholders
 
-#### A1: Add Input Placeholders
-- **Status:** ready
+#### A1-add-input-placeholders
+- **Status:** not_started
 - **Priority:** high
-- **Effort:** 1 hour
+- **Effort:** 1h
 - **Files:** Resident/index.html
-- **Description:** Add placeholders to all input fields
+- **Description:** Add descriptive placeholders to all input fields
 - **Acceptance Criteria:**
-  - All fields have descriptive placeholders
-  - Placeholders match specification
-  - No breaking changes
+  - All fields have helpful placeholders
+  - Format matches specification
+  - Desktop and mobile display correctly
 
-#### A2: Implement Character Limits
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 2 hours
-- **Files:** Resident/index.html, Resident/script.js
-- **Depends On:** A1
-- **Description:** Add maxlength and validation
-- **Acceptance Criteria:**
-  - maxlength applied to HTML
-  - Validation functions implemented
-  - Errors display inline
-
-#### A3: Add Per-Field Inline Error Display
-- **Status:** ready
-- **Priority:** critical
-- **Effort:** 3 hours
-- **Files:** Resident/script.js, Resident/style.css
-- **Depends On:** A2
-- **Description:** Display errors below fields in RED
-- **Acceptance Criteria:**
-  - Errors display inline
-  - RED text color applied
-  - Works on all forms
-
-#### A4: Implement Multi-Field Error Handling
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 2 hours
-- **Files:** Resident/script.js
-- **Depends On:** A3
-- **Description:** Show all errors, auto-scroll to first
-- **Acceptance Criteria:**
-  - All errors display simultaneously
-  - Auto-scroll works
-  - First field focused
-  - Form not submitted
-
-#### A5: Add Real-Time Field Validation
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 2 hours
-- **Files:** Resident/script.js
-- **Depends On:** A4
-- **Description:** Validate on blur/input, clear on correction
-- **Acceptance Criteria:**
-  - Real-time validation works
-  - Errors clear when corrected
-  - No performance issues
-
-#### A6: Implement Form Cleanup on Modal Close
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 1.5 hours
-- **Files:** Resident/script.js
-- **Depends On:** A5
-- **Description:** Clear form, errors, OTP state on close
-- **Acceptance Criteria:**
-  - Form completely cleared
-  - localStorage OTP state cleared
-  - Modal reopens fresh
-
-#### A7: Fix Registration Validation for Precinct Address
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 1 hour
-- **Files:** Resident/script.js
-- **Depends On:** A6
-- **Description:** Show errors immediately on blur
-- **Acceptance Criteria:**
-  - Errors display immediately
-  - Error message below Precinct field
-  - Errors persist until corrected
-
-#### A8: Implement Residency Validation Against Masterlist
-- **Status:** ready
-- **Priority:** critical
-- **Effort:** 2 hours
-- **Files:** Resident/script.js
-- **Depends On:** A7
-- **Description:** Query masterlist, reject if not found
-- **Acceptance Criteria:**
-  - Masterlist validation works
-  - Rejects unregistered residents
-  - Error message clear and specific
+**Sub-tasks:**
+- Add placeholders to registration form fields
+- Add placeholders to sign-in form
+- Add placeholders to password reset form
+- Add placeholders to profile form
+- Verify placeholders visible on all screen sizes
 
 ---
 
-### CATEGORY B: Authentication & Security Fixes
-
-#### B1: Implement UID Verification After Firebase Auth
-- **Status:** ready
-- **Priority:** critical
-- **Effort:** 2 hours
-- **Files:** Resident/script.js
-- **Description:** Verify Firebase UID matches Firestore
-- **Acceptance Criteria:**
-  - UID verification implemented
-  - Firestore query verifies UID
-  - Mismatch results in denial
-
-#### B2: Add Disabled Account Check on Login
-- **Status:** ready
-- **Priority:** critical
-- **Effort:** 2 hours
-- **Files:** Resident/script.js
-- **Depends On:** B1
-- **Description:** Check accountStatus, block if disabled
-- **Acceptance Criteria:**
-  - Disabled users cannot login
-  - Error displays clearly
-  - Login modal stays open
-
-#### B3: Prevent Email Switching Attack
-- **Status:** ready
-- **Priority:** critical
-- **Effort:** 2 hours
-- **Files:** Resident/script.js, firestore.rules
-- **Depends On:** B2
-- **Description:** Verify email matches, enforce UID-based access
-- **Acceptance Criteria:**
-  - Different email cannot access account
-  - UID verification prevents attack
-  - No session created
-
-#### B4: Implement Real-Time Account Disable Detection
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 2 hours
-- **Files:** Resident/script.js
-- **Depends On:** B3
-- **Description:** Add Firestore listener for account status changes
-- **Acceptance Criteria:**
-  - Real-time listener detects changes
-  - User signed out immediately
-  - Error message displays
-  - Works across page loads
-
-#### B5: Fix Authentication Sequence
-- **Status:** ready
-- **Priority:** critical
-- **Effort:** 2 hours
-- **Files:** Resident/script.js
-- **Depends On:** B4
-- **Description:** Proper auth sequence, no early welcome
-- **Acceptance Criteria:**
-  - Auth sequence implemented correctly
-  - All checks execute in order
-  - No welcome on failure
-  - Welcome only on success
-
-#### B6: Prevent Direct URL Access for Disabled Users
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 1.5 hours
-- **Files:** Resident/script.js
-- **Depends On:** B5
-- **Description:** Check status on page load, block disabled users
-- **Acceptance Criteria:**
-  - Disabled users cannot access dashboard
-  - Proper redirect on disabled
-  - Works on tab refocus
-
-#### B7: Implement Login Modal Open During Validation
-- **Status:** ready
+#### D1-remove-numbered-badges
+- **Status:** not_started
 - **Priority:** medium
-- **Effort:** 1 hour
-- **Files:** Resident/script.js
-- **Depends On:** B6
-- **Description:** Keep modal open during validation, only close on success
-- **Acceptance Criteria:**
-  - Modal stays open on error
-  - Modal closes on success
-  - User can retry
-
----
-
-### CATEGORY C: OTP & Rate Limiting
-
-#### C1: Implement 3-Attempt OTP Limit with 15-Minute Lockout
-- **Status:** ready
-- **Priority:** critical
-- **Effort:** 2 hours
-- **Files:** Resident/script.js
-- **Description:** Max 3 attempts, 15-min lockout, localStorage persistence
-- **Acceptance Criteria:**
-  - 3-attempt limit enforced
-  - 15-min lockout applied
-  - localStorage persistence works
-  - Lockout survives refresh
-
-#### C2: Implement 60-Second Resend Cooldown
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 2 hours
-- **Files:** Resident/script.js
-- **Depends On:** C1
-- **Description:** 60-sec cooldown, countdown display, max 3 resends
-- **Acceptance Criteria:**
-  - 60-sec cooldown enforced
-  - Countdown displays
-  - Max 3 resends enforced
-  - localStorage persistence
-
-#### C3: Implement OTP Expiration (10 Minutes)
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 1.5 hours
-- **Files:** Resident/script.js
-- **Depends On:** C2
-- **Description:** OTP valid 10 min, reject if expired
-- **Acceptance Criteria:**
-  - OTP expires after 10 min
-  - Expired OTP rejected
-  - Error message clear
-  - User can request new
-
-#### C4: Prevent OTP Bypass via Page Refresh
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 1.5 hours
-- **Files:** Resident/script.js
-- **Depends On:** C3
-- **Description:** Restore state on refresh, prevent bypass
-- **Acceptance Criteria:**
-  - State restored on refresh
-  - Lockout enforced after refresh
-  - Cooldown continues
-  - Bypass prevented
-
----
-
-### CATEGORY D: Document & UI Improvements
-
-#### D1: Remove Numbered Badges from Document Cards
-- **Status:** ready
-- **Priority:** medium
-- **Effort:** 1 hour
+- **Effort:** 1h
 - **Files:** Resident/index.html, Resident/style.css
-- **Description:** Remove 01-06 badges, adjust spacing
+- **Description:** Remove numbered badges (01-06) from document cards
 - **Acceptance Criteria:**
-  - Badges removed
-  - Cards aligned properly
+  - Badges removed from all cards
+  - Cards properly aligned
   - No layout shifting
 
-#### D2: Remove "OFFICIAL RESIDENT E-SERVICES" Badge
-- **Status:** ready
+**Sub-tasks:**
+- Find and remove badge elements
+- Adjust CSS spacing
+- Test desktop and mobile layouts
+
+---
+
+### Wave 2: Character Limits & Badge Removal
+
+#### A2-implement-character-limits
+- **Status:** not_started
+- **Priority:** high
+- **Effort:** 2h
+- **Depends:** A1
+- **Files:** Resident/index.html, Resident/script.js
+- **Description:** Add maxlength attributes and validation logic
+
+**Acceptance Criteria:**
+- maxlength applied to HTML
+- Validation functions implemented
+- Errors display inline
+- No form submission with invalid lengths
+
+**Sub-tasks:**
+- Add maxlength to HTML inputs
+- Create validation functions
+- Test with various inputs
+
+---
+
+#### D2-remove-official-badge
+- **Status:** not_started
 - **Priority:** medium
-- **Effort:** 0.5 hours
+- **Effort:** 0.5h
+- **Depends:** D1
 - **Files:** Resident/index.html, Resident/style.css
-- **Depends On:** D1
-- **Description:** Remove badge, adjust spacing
+- **Description:** Remove "OFFICIAL RESIDENT E-SERVICES" badge
 - **Acceptance Criteria:**
   - Badge removed
   - Spacing balanced
-  - No empty space
+  - No excessive white space
 
-#### D3: Add Document Icon to Request Button
-- **Status:** ready
+**Sub-tasks:**
+- Find badge element
+- Remove from HTML
+- Adjust CSS spacing
+
+---
+
+### Wave 3: Inline Error Display & Document Icon
+
+#### A3-add-inline-errors
+- **Status:** not_started
+- **Priority:** critical
+- **Effort:** 3h
+- **Depends:** A2
+- **Files:** Resident/script.js, Resident/style.css
+- **Description:** Display errors directly below input fields in RED
+
+**Acceptance Criteria:**
+- Errors display inline below fields
+- RED text color (#b42318) applied
+- Works on all forms throughout system
+- No alert() pop-ups for form validation
+
+**Sub-tasks:**
+- Create fieldErr() function if needed
+- Add inline error styling
+- Apply to registration form
+- Apply to sign-in form
+- Apply to password reset
+- Apply to profile form
+- Test on mobile and desktop
+
+---
+
+#### D3-add-document-icon
+- **Status:** not_started
 - **Priority:** medium
-- **Effort:** 1 hour
+- **Effort:** 1h
+- **Depends:** D2
 - **Files:** Resident/index.html, Resident/style.css
-- **Depends On:** D2
-- **Description:** Add icon inside yellow circle
-- **Acceptance Criteria:**
-  - Icon visible
-  - Icon centered
-  - Responsive
+- **Description:** Add document icon inside yellow "Request" button circle
 
-#### D4: Implement Pagination on Requests Page
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 3 hours
-- **Files:** Resident/script.js, Resident/index.html, Resident/style.css
-- **Description:** 10 items/page, Previous/Next, page numbers
-- **Acceptance Criteria:**
-  - Pagination works
-  - 10 items per page
-  - Search/filter work across pages
+**Acceptance Criteria:**
+- Document icon visible
+- Icon centered horizontally and vertically
+- Icon sized appropriately
+- Icon responsive on mobile and desktop
 
-#### D5: Move Status Counts to Dropdown
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 2 hours
-- **Files:** Resident/script.js, Resident/index.html
-- **Depends On:** D4
-- **Description:** Move counts into Status dropdown
-- **Acceptance Criteria:**
-  - Counts in dropdown
-  - All statuses displayed
-  - Dynamic updates
-
-#### D6: Add Active Requests Filter
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 2 hours
-- **Files:** Resident/script.js, Admin/admin.js
-- **Depends On:** D5
-- **Description:** Filter for stages 1-4 only
-- **Acceptance Criteria:**
-  - Active filter works
-  - Correct filtering
-  - Counts update
+**Sub-tasks:**
+- Find request button element
+- Add SVG or icon
+- Position and center icon
+- Adjust sizing for responsiveness
 
 ---
 
-### CATEGORY E: Mobile Responsiveness
+### Wave 4-12: Validation, Authentication, OTP
 
-#### E1: Implement Mobile-First CSS Media Queries
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 4 hours
-- **Files:** Resident/style.css, Admin/admin.css
-- **Description:** Responsive breakpoints: 320px, 375px, 430px, 1024px
-- **Acceptance Criteria:**
-  - Media queries implemented
-  - No horizontal scrolling
-  - Text readable
-  - Touch targets 44-48px
-
-#### E2: Optimize Navigation for Mobile
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 2 hours
-- **Files:** Resident/index.html, Resident/style.css
-- **Depends On:** E1
-- **Description:** Hamburger menu, compact nav
-- **Acceptance Criteria:**
-  - Nav works on mobile
-  - Logo visible
-  - Easy to access
-
-#### E3: Optimize Forms and Input Fields for Mobile
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 2 hours
-- **Files:** Resident/index.html, Resident/style.css
-- **Depends On:** E2
-- **Description:** Full-width fields, readable labels, proper touch targets
-- **Acceptance Criteria:**
-  - Fields full-width
-  - Touch targets proper
-  - Labels readable
-
-#### E4: Optimize Tables and Lists for Mobile
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 3 hours
-- **Files:** Resident/script.js, Admin/admin.js, Resident/style.css, Admin/admin.css
-- **Depends On:** E3
-- **Description:** Card layouts, responsive tables
-- **Acceptance Criteria:**
-  - Tables responsive
-  - Action buttons accessible
-  - No horizontal scrolling
-
-#### E5: Optimize Modals and Popups for Mobile
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 2 hours
-- **Files:** Resident/script.js, Resident/style.css, Admin/admin.js
-- **Depends On:** E4
-- **Description:** Keep modals in bounds, internal scrolling
-- **Acceptance Criteria:**
-  - Modals fit mobile
-  - No content cutoff
-  - Scrolling works
+[Tasks A4-A8, B1-B7, C1-C4 follow similar structure with clear dependencies]
 
 ---
 
-### CATEGORY F: Keyboard Navigation
+### Wave 13-17: Mobile Responsiveness
 
-#### F1: Implement Auto-Focus Between Form Fields
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 2 hours
-- **Files:** Resident/script.js
-- **Description:** Enter key moves to next field
-- **Acceptance Criteria:**
-  - Auto-focus works
-  - Tab works (browser default)
-  - Mobile "Next" works
-
-#### F2: Implement Auto-Scroll to Focused Field
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 1.5 hours
-- **Files:** Resident/script.js
-- **Depends On:** F1
-- **Description:** Smooth scroll to keep field visible
-- **Acceptance Criteria:**
-  - Auto-scroll works
-  - Smooth animation
-  - Works on mobile/desktop
-
-#### F3: Prevent Premature Form Submission
-- **Status:** ready
-- **Priority:** high
-- **Effort:** 1 hour
-- **Files:** Resident/script.js
-- **Depends On:** F2
-- **Description:** Only submit on final field or button
-- **Acceptance Criteria:**
-  - Enter doesn't prematurely submit
-  - Fields navigate correctly
-  - Submission only on button/final
+[Tasks D4-D6, E1-E5 follow similar structure]
 
 ---
 
-### CATEGORY G: Admin Portal
+### Wave 18-20: Keyboard Navigation
 
-#### G1: Update Admin Login Error Message
-- **Status:** ready
+[Tasks F1-F3 follow similar structure]
+
+---
+
+### Wave 21: Admin Portal
+
+#### G1-admin-error
+- **Status:** not_started
 - **Priority:** high
-- **Effort:** 1 hour
+- **Effort:** 1h
 - **Files:** Admin/admin.js, Admin/admin.html
-- **Description:** "This account does not have admin access." for auth success but no role
-- **Acceptance Criteria:**
-  - Auth error unchanged
-  - Auth error message displays correctly
-  - Login form stays open
+- **Description:** Display "This account does not have admin access." for authorization failures
 
-#### G2: Add X (Close) Button to My Profile
-- **Status:** ready
+**Acceptance Criteria:**
+- Authorization error displays
+- Authentication error unchanged
+- Error location same as existing
+- Login form stays open
+
+---
+
+#### G2-profile-x-button
+- **Status:** not_started
 - **Priority:** medium
-- **Effort:** 1.5 hours
+- **Effort:** 1.5h
 - **Files:** Resident/index.html, Resident/script.js, Resident/style.css
-- **Description:** X button closes modal, preserves session
-- **Acceptance Criteria:**
-  - X button visible
-  - Click closes modal
-  - User not logged out
-  - Session preserved
+- **Description:** Add X close button to My Profile modal
+
+**Acceptance Criteria:**
+- X button visible in correct position
+- Button styled appropriately
+- Click closes modal
+- User not logged out
+- Session preserved
 
 ---
 
 ## Notes
 
 ### Implementation Sequence
-1. **Phase 1 (Form Validation):** Tasks A1-A8
-2. **Phase 2 (Authentication):** Tasks B1-B7
-3. **Phase 3 (OTP):** Tasks C1-C4
-4. **Phase 4 (UI Improvements):** Tasks D1-D6
-5. **Phase 5 (Mobile):** Tasks E1-E5
-6. **Phase 6 (Keyboard Nav):** Tasks F1-F3
-7. **Phase 7 (Admin):** Tasks G1-G2
+Execute tasks in wave order (1?21) to ensure dependencies are met.
 
-### Testing Requirements
-- Each task requires testing
+### Testing at Each Wave
 - Form validation: Multiple input combinations
-- OTP: Simulate time progression
+- UI changes: Desktop and mobile layouts
 - Authentication: Disabled accounts, different emails
-- Mobile: 320px, 375px, 430px, 1024px widths
-- Cross-browser: Chrome, Firefox, Safari, Edge
+- Mobile: Test at 320px, 375px, 430px, 1024px
 
-### Code Quality Standards
-- No duplicate functions
+### Code Quality
 - Reuse existing validation helpers
 - Follow existing code style
 - Add comments for complex logic
-- Preserve existing IDs/classes
-- Maintain functionality
+- Preserve IDs/classes
+- No duplicate functions
 
-### Success Metrics
-- All 30+ tasks completed
+### Success Criteria
+- All 35+ tasks completed
 - No breaking changes
 - All existing features work
 - Mobile users have better experience
 - System more secure
-- Validation consistent
-- Tests pass
+- Tests pass on all devices
 
