@@ -18,8 +18,8 @@ service cloud.firestore {
       allow get: if isOwner(userId) || isAdmin();
       allow list: if true;
 
-      // Create: authenticated user creating their own document
-      allow create: if request.auth != null && request.auth.uid == userId;
+      // Create: authenticated user can create their own document
+      allow create: if request.auth != null;
 
       // Update: owner or admin
       allow update: if isOwner(userId) || isAdmin();

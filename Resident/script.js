@@ -8,7 +8,8 @@ import {
   sendPasswordResetEmail,
   sendEmailVerification,
   updateProfile,
-  deleteUser
+  deleteUser,
+  fetchSignInMethodsForEmail
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 import {
   doc,
@@ -663,6 +664,23 @@ $(function () {
   var OTP_MAX_RESENDS  = 3;               // max resends per session
   var resendTimer = null;
 
+  function getOtpFromStorage(phone) {
+    try {
+      var raw = localStorage.getItem('otp_code_' + phone);
+      return raw ? JSON.parse(raw) : null;
+    } catch(e) { return null; }
+  }
+
+  function saveOtpToStorage(phone, otp, expires) {
+    try {
+      localStorage.setItem('otp_code_' + phone, JSON.stringify({ otp: otp, expires: expires }));
+    } catch(e) { console.error('Failed to save OTP to localStorage:', e); }
+  }
+
+  function clearOtpFromStorage(phone) {
+    try { localStorage.removeItem('otp_code_' + phone); } catch(e) {}
+  }
+
   function getOtpState(phone) {
     try {
       var raw = localStorage.getItem('otp_state_' + phone);
@@ -879,6 +897,8 @@ $(function () {
     var $btn = $('#rgNextBtn').prop('disabled', true).text('Checking records...');
     console.log('Starting masterlist check for:', { first: f.first.toUpperCase(), last: f.last.toUpperCase(), precinct: f.precinct.toUpperCase() });
     try {
+      // Simple masterlist check using compound query
+      console.log('Starting masterlist check for:', { first: f.first.toUpperCase(), last: f.last.toUpperCase(), precinct: f.precinct.toUpperCase() });
       var masterSnap = await getDocs(query(
         collection(db, 'masterlist'),
         where('firstName', '==', f.first.toUpperCase()),
@@ -898,11 +918,9 @@ $(function () {
       $('#rgFirst, #rgLast, #rgPrecinct').removeClass('error');
 
 
-      // Check duplicate using single-field queries only (no composite index needed)
+      // Check duplicate - simple Firestore check
       if (!f.usePhone) {
         console.log('Checking email registration duplicates');
-        // Check email duplicate
-        console.log('Checking email duplicate for:', f.email);
         var emailSnap = await getDocs(query(collection(db,'users'), where('email','==',f.email)));
         console.log('Email check result:', emailSnap.empty ? 'EMPTY' : 'FOUND');
         if (!emailSnap.empty) {
@@ -912,29 +930,46 @@ $(function () {
           scrollToFirstErr('#rgPage1');
           return;
         }
-        // Check phone duplicate (in case phone is also registered)
-        if (f.phone && f.phone.trim() !== '') {
-          console.log('Checking phone duplicate for:', f.phone);
-          var phoneSnap = await getDocs(query(collection(db,'users'), where('phone','==',f.phone)));
-          console.log('Phone check result:', phoneSnap.empty ? 'EMPTY' : 'FOUND');
-          if (!phoneSnap.empty) {
-            console.log('Phone already registered');
-            fieldErr('rgPhoneErr', 'This phone number is already registered. Please sign in instead.');
+        // Check Firebase Auth for existing email (catch orphaned Auth accounts)
+        console.log('Checking Firebase Auth for existing email:', f.email);
+        try {
+          var authMethods = await fetchSignInMethodsForEmail(auth, f.email);
+          console.log('Auth methods found:', authMethods);
+          if (authMethods && authMethods.length > 0) {
+            console.log('Email already exists in Firebase Auth');
+            fieldErr('rgEmailErr', 'This email is already registered. Please sign in instead.');
             $btn.prop('disabled', false).text('Continue');
             scrollToFirstErr('#rgPage1');
             return;
           }
-        } else {
-          console.log('Skipping phone check - no phone provided for email registration');
+        } catch (authErr) {
+          console.log('Auth check result (error means email not found):', authErr.message);
         }
       } else {
-        // Check phone duplicate for phone registration
+        // Check phone duplicate
         var phoneSnap = await getDocs(query(collection(db,'users'), where('phone','==',f.phone)));
+        console.log('Phone check result:', phoneSnap.empty ? 'EMPTY' : 'FOUND');
         if (!phoneSnap.empty) {
           fieldErr('rgPhoneErr', 'This phone number is already registered. Please sign in instead.');
           $btn.prop('disabled', false).text('Continue');
           scrollToFirstErr('#rgPage1');
           return;
+        }
+        // Check Firebase Auth for existing phone
+        var phoneEmail = f.phone.replace(/^0/, '') + '@phone.lokalink.com';
+        console.log('Checking Firebase Auth for existing phone email:', phoneEmail);
+        try {
+          var authMethods = await fetchSignInMethodsForEmail(auth, phoneEmail);
+          console.log('Auth methods found for phone:', authMethods);
+          if (authMethods && authMethods.length > 0) {
+            console.log('Phone already exists in Firebase Auth');
+            fieldErr('rgPhoneErr', 'This phone number is already registered. Please sign in instead.');
+            $btn.prop('disabled', false).text('Continue');
+            scrollToFirstErr('#rgPage1');
+            return;
+          }
+        } catch (authErr) {
+          console.log('Auth check result for phone (error means not found):', authErr.message);
         }
       }
 
@@ -969,7 +1004,9 @@ $(function () {
     if (usePhone) {
       // Generate OTP client-side
       var generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
-      otpStore[f.phone] = { otp: generatedOtp, expires: Date.now() + 10 * 60 * 1000 };
+      var otpExpires = Date.now() + 10 * 60 * 1000;
+      otpStore[f.phone] = { otp: generatedOtp, expires: otpExpires };
+      saveOtpToStorage(f.phone, generatedOtp, otpExpires);
 
       // Go to OTP page
       var $btn = $(this).prop('disabled', true).text('Sending OTP...');
@@ -1070,7 +1107,7 @@ $(function () {
     var $btn = $(this).prop('disabled', true).text('Verifying...');
     $('#rgOtpErr').text('').removeAttr('style');
     try {
-      var stored = otpStore[phone];
+      var stored = otpStore[phone] || getOtpFromStorage(phone);
       if (!stored) throw new Error('No OTP found. Please request a new one.');
       if (Date.now() > stored.expires) throw new Error('OTP has expired. Please request a new one.');
 
@@ -1097,6 +1134,7 @@ $(function () {
       // OTP correct � clear state and proceed
       clearOtpState(phone);
       delete otpStore[phone];
+      clearOtpFromStorage(phone);
       clearInterval(resendTimer);
       phoneVerified = true;
       showPhotoStep(rgFormData);
@@ -1139,7 +1177,9 @@ $(function () {
 
       // Generate new OTP
       var newOtp = Math.floor(100000 + Math.random() * 900000).toString();
-      otpStore[phone] = { otp: newOtp, expires: Date.now() + 10 * 60 * 1000 };
+      var newOtpExpires = Date.now() + 10 * 60 * 1000;
+      otpStore[phone] = { otp: newOtp, expires: newOtpExpires };
+      saveOtpToStorage(phone, newOtp, newOtpExpires);
 
       var res = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
         method: 'POST',
@@ -1263,6 +1303,17 @@ $(function () {
         $('#rgPhotoPreview').css('border', '3px dashed #b42318');
         return;
       }
+      // Validate file type and size
+      if (!file.type.startsWith('image/')) {
+        $('#rgPhotoErr').text('Please upload an image file (JPG, PNG, etc.).');
+        $('#rgPhotoPreview').css('border', '3px dashed #b42318');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+        $('#rgPhotoErr').text('Image size must be less than 5MB.');
+        $('#rgPhotoPreview').css('border', '3px dashed #b42318');
+        return;
+      }
       var $btn = $(this).prop('disabled', true).text('Creating account...');
       $('#rgPhotoErr').text('');
       try {
@@ -1289,11 +1340,13 @@ $(function () {
 
   async function createAccount(f, photoURL) {
     if (!isFirebaseConfigured) { $('#rgErr').text('Firebase is not configured yet.').attr('style', 'color: #b42318 !important;'); return; }
+    var credential = null;
     try {
       var loginEmail = f.usePhone ? f.phone.replace(/^0/, '') + '@phone.lokalink.com' : f.email;
-      var credential = await createUserWithEmailAndPassword(auth, loginEmail, f.pass);
+      credential = await createUserWithEmailAndPassword(auth, loginEmail, f.pass);
       var fullName = f.first + ' ' + f.last;
       await updateProfile(credential.user, { displayName: fullName });
+      await credential.user.reload(); // Reload user to ensure auth state is propagated
       if (!f.usePhone) {
         try { await sendEmailVerification(credential.user); } catch (e) { console.error('Verification email failed:', e); }
       }
@@ -1346,9 +1399,12 @@ $(function () {
       });
     } catch (error) {
       console.error("Registration error:", error);
-      var message = 'Failed to create an account, please try again.';
-      if (error.code === 'auth/email-already-in-use') message = 'An account with this email already exists. Please sign in instead.';
+      console.error("Error code:", error.code);
+      console.error("Error message:", error.message);
+      var message = 'Failed to create an account. ' + (error.message || 'Please try again.');
+      if (error.code === 'auth/email-already-in-use') message = 'This email is already registered. Please sign in instead.';
       else if (error.code === 'auth/weak-password') message = 'Password must be at least 8 characters.';
+      else if (error.code === 'permission-denied') message = 'System error: ' + error.message;
       if (f.usePhone) {
         $('#rgOtpErr').text(message).attr('style', 'color: #b42318 !important;');
         $('#rgOtp').addClass('error');
