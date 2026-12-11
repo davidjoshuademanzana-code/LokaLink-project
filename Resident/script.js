@@ -82,7 +82,7 @@ $(function () {
   // Render steps
   $.each(steps, function (i, s) {
     $('#steps').append(
-      '<div class="step"><div class="n">0' + (i + 1) + '</div><h4>' + s.t + '</h4><span>' + s.d + '</span></div>'
+      '<div class="step"><h4>' + s.t + '</h4><span>' + s.d + '</span></div>'
     );
   });
 

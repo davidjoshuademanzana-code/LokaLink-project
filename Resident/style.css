@@ -92,7 +92,6 @@ svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-lin
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .step{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:22px 20px;min-height:234px;transition:.25s}
 .step:hover,.step.on{background:rgba(255,255,255,.12);border-color:var(--gold-soft)}
-.step .n{font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;color:var(--gold-soft)}
 .step h4{margin-top:36px;font-size:17px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
 .step span{display:block;margin-top:14px;font-size:12px;line-height:1.65;color:#b9cdbe}
 
