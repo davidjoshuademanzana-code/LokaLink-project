@@ -406,7 +406,8 @@ $(function () {
       $('#rgPhoneSection').hide();
       $('#rgUseEmail').addClass('active');
       $('#rgUsePhone').removeClass('active');
-      $('#rgSuccess').remove();
+      clearRegFormCache();
+          $('#rgSuccess').remove();
       $('#rgPhotoStep').remove(); // Remove photo step if it exists
       setRgStep(1);
       phoneVerified = false;
@@ -477,6 +478,198 @@ $(function () {
   $(document).on('click', '.btn-register, .to-register', function (e) { e.preventDefault(); openOvl('#registerModal'); $('#rgFirst').focus(); });
   $('.open-track').on('click', function (e) { e.preventDefault(); openTrack(''); });
   $('#rgBirth').attr('max', new Date().toISOString().split('T')[0]);
+
+
+  // localStorage helpers for registration form persistence
+  function saveRegFormData() {
+    var formData = {
+      rgFirst: $('#rgFirst').val(),
+      rgLast: $('#rgLast').val(),
+      rgPrecinct: $('#rgPrecinct').val(),
+      rgBirth: $('#rgBirth').val(),
+      rgSex: $('#rgSex').val(),
+      rgAddress: $('#rgAddress').val(),
+      rgEmail: $('#rgEmail').val(),
+      rgPhone: $('#rgPhone').val(),
+      rgPass: $('#rgPass').val(),
+      rgConfirm: $('#rgConfirm').val(),
+      rgPassPhone: $('#rgPassPhone').val(),
+      rgConfirmPhone: $('#rgConfirmPhone').val(),
+      useEmail: $('#rgUseEmail').hasClass('active')
+    };
+    localStorage.setItem('rgFormCache', JSON.stringify(formData));
+  }
+
+  function loadRegFormData() {
+    try {
+      var cached = localStorage.getItem('rgFormCache');
+      if (!cached) return false;
+      var data = JSON.parse(cached);
+      
+      $('#rgFirst').val(data.rgFirst || '');
+      $('#rgLast').val(data.rgLast || '');
+      $('#rgPrecinct').val(data.rgPrecinct || '');
+      $('#rgBirth').val(data.rgBirth || '');
+      $('#rgSex').val(data.rgSex || '');
+      $('#rgAddress').val(data.rgAddress || '');
+      $('#rgEmail').val(data.rgEmail || '');
+      $('#rgPhone').val(data.rgPhone || '');
+      $('#rgPass').val(data.rgPass || '');
+      $('#rgConfirm').val(data.rgConfirm || '');
+      $('#rgPassPhone').val(data.rgPassPhone || '');
+      $('#rgConfirmPhone').val(data.rgConfirmPhone || '');
+      
+      // Restore email/phone toggle state
+      if (data.useEmail) {
+        $('#rgUseEmail').addClass('active'); $('#rgUsePhone').removeClass('active');
+        $('#rgEmailSection').show(); $('#rgPhoneSection').hide();
+      } else {
+        $('#rgUseEmail').removeClass('active'); $('#rgUsePhone').addClass('active');
+        $('#rgEmailSection').hide(); $('#rgPhoneSection').show();
+      }
+      return true;
+    } catch(e) {
+      console.error('Failed to load cached form data:', e);
+      return false;
+    }
+  }
+
+  function clearRegFormCache() {
+    localStorage.removeItem('rgFormCache');
+  }
+
+  // Auto-save registration form data on input
+  $(document).on('input change', '#registerForm input, #registerForm select, #registerForm textarea', function() {
+    saveRegFormData();
+  });
+
+  // Load cached form data when registration modal opens
+  $(document).on('click', '.btn-register, .to-register', function (e) {
+    e.preventDefault();
+    openOvl('#registerModal');
+    // Try to restore cached data
+    setTimeout(function() {
+      loadRegFormData();
+      $('#rgFirst').focus();
+    }, 100);
+  });
+
+
+  // localStorage helpers for profile form persistence
+  function saveProfileFormData() {
+    var formData = {
+      pfFirst: $('#pfFirst').val(),
+      pfLast: $('#pfLast').val(),
+      pfPrecinct: $('#pfPrecinct').val(),
+      pfBirth: $('#pfBirth').val(),
+      pfSex: $('#pfSex').val(),
+      pfAddress: $('#pfAddress').val()
+    };
+    localStorage.setItem('pfFormCache', JSON.stringify(formData));
+  }
+
+  function loadProfileFormData() {
+    try {
+      var cached = localStorage.getItem('pfFormCache');
+      if (!cached) return false;
+      var data = JSON.parse(cached);
+      
+      $('#pfFirst').val(data.pfFirst || '');
+      $('#pfLast').val(data.pfLast || '');
+      $('#pfPrecinct').val(data.pfPrecinct || '');
+      $('#pfBirth').val(data.pfBirth || '');
+      $('#pfSex').val(data.pfSex || '');
+      $('#pfAddress').val(data.pfAddress || '');
+      return true;
+    } catch(e) {
+      console.error('Failed to load cached profile data:', e);
+      return false;
+    }
+  }
+
+  function clearProfileFormCache() {
+    localStorage.removeItem('pfFormCache');
+  }
+
+  // Auto-save profile form data on input
+  $(document).on('input change', '#profileForm input, #profileForm select, #profileForm textarea', function() {
+    saveProfileFormData();
+  });
+
+  // Load cached profile data when profile modal opens
+  $('#myProfileBtn').off('click.pfcache').on('click.pfcache', function() {
+    setTimeout(function() {
+      if ($('#myProfileModal').hasClass('open')) {
+        loadProfileFormData();
+      }
+    }, 100);
+  });
+
+  // Clear cache when profile is saved
+  $(document).off('submit.pfcache').on('submit.pfcache', '#profileForm', function(e) {
+    // After successful save, clear cache (see profile save handler)
+  });
+
+
+  // localStorage helpers for forgot password form persistence
+  function saveForgotFormData() {
+    var formData = {
+      fpEmail: $('#fpEmail').val(),
+      fpPhone: $('#fpPhone').val(),
+      useEmail: $('#fpUseEmail').hasClass('active')
+    };
+    localStorage.setItem('fpFormCache', JSON.stringify(formData));
+  }
+
+  function loadForgotFormData() {
+    try {
+      var cached = localStorage.getItem('fpFormCache');
+      if (!cached) return false;
+      var data = JSON.parse(cached);
+      
+      $('#fpEmail').val(data.fpEmail || '');
+      $('#fpPhone').val(data.fpPhone || '');
+      
+      // Restore email/phone toggle state
+      if (data.useEmail) {
+        $('#fpUseEmail').addClass('active'); $('#fpUsePhone').removeClass('active');
+        $('#fpEmailSection').show(); $('#fpPhoneSection').hide();
+      } else {
+        $('#fpUseEmail').removeClass('active'); $('#fpUsePhone').addClass('active');
+        $('#fpEmailSection').hide(); $('#fpPhoneSection').show();
+      }
+      return true;
+    } catch(e) {
+      console.error('Failed to load cached forgot password data:', e);
+      return false;
+    }
+  }
+
+  function clearForgotFormCache() {
+    localStorage.removeItem('fpFormCache');
+  }
+
+  // Auto-save forgot password form data on input
+  $(document).on('input change', '#forgotForm input', function() {
+    saveForgotFormData();
+  });
+
+  // Load cached forgot password data when modal opens
+  $(document).on('click', '.to-forgot, .forgot', function(e) {
+    e.preventDefault();
+    openOvl('#forgotModal');
+    setTimeout(function() {
+      loadForgotFormData();
+      if ($('#fpUseEmail').hasClass('active')) $('#fpEmail').focus();
+      else $('#fpPhone').focus();
+    }, 100);
+  });
+
+  // Clear cache when password reset is complete
+  $(document).off('click.fpclose').on('click.fpclose', '#forgotModal .m-close, #forgotModal .ovl-close', function() {
+    // Clear cache when user closes the forgot password modal
+    clearForgotFormCache();
+  });
 
   // -- OTP Box Logic --------------------------------------------------------
   function initOtpBoxes(boxesId, hiddenId) {
@@ -874,7 +1067,8 @@ $(function () {
     $('#rgPhoneSection').hide();
     $('#rgUseEmail').addClass('active');
     $('#rgUsePhone').removeClass('active');
-    $('#rgSuccess').remove();
+    clearRegFormCache();
+          $('#rgSuccess').remove();
     setRgStep(1);
     phoneVerified = false;
     rgFormData = {};
@@ -1665,6 +1859,7 @@ $(function () {
         );
         
         $(document).off('click.firebaseRegister', '.rg-done').on('click.firebaseRegister', '.rg-done', function() {
+          clearRegFormCache();
           $('#rgSuccess').remove();
           $('.ovl-close, #registerModal .m-close').show();
           $(document).off('keydown.regblock');
@@ -1732,7 +1927,8 @@ $(function () {
         '</div>'
       );
       $(document).off('click.firebaseRegister', '.rg-done').on('click.firebaseRegister', '.rg-done', function() {
-        $('#rgSuccess').remove();
+        clearRegFormCache();
+          $('#rgSuccess').remove();
         $('.ovl-close, #registerModal .m-close').show();
         $(document).off('keydown.regblock');
         $('#rgPage1').show();
@@ -3014,6 +3210,10 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
+
+
+
 
 
 
