@@ -263,7 +263,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* Toast */
-#toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,30px);background:var(--green-900);color:#fff;padding:14px 22px;border-radius:14px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.3s;z-index:9999;display:flex;align-items:center;gap:10px;max-width:420px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#toast{position:fixed;left:50%;top:30px;transform:translate(-50%,-30px);background:var(--green-900);color:#fff;padding:14px 22px;border-radius:14px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.3s;z-index:9999;display:flex;align-items:center;gap:10px;max-width:420px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.toast-error{background:#b42318}
 #toast.toast-warning{background:#92400e}
