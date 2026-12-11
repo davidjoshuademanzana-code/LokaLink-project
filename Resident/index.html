@@ -131,7 +131,7 @@
     <div class="auth-body">
       <form class="t-search" id="trackForm">
         <div class="box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="trRef" placeholder="LL-2026-K7M4P2XQ" autocomplete="off"></div>
+          <input id="trRef" placeholder="Enter reference number (e.g., LL-2026-K7M4P2XQ)" autocomplete="off"></div>
         <button class="m-next" type="submit">Check status</button>
       </form>
       <div id="trResult"></div>
@@ -147,8 +147,8 @@
       <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <form class="auth-body" id="signinForm" novalidate>
-      <div class="field"><label for="siEmail">Email address or Phone number</label><input id="siEmail" type="text" autocomplete="username" placeholder="your@email.com or 09XXXXXXXXX"><span class="field-err" id="siEmailErr"></span></div>
-      <div class="field"><label for="siPass">Password</label><div class="pw-wrap"><input id="siPass" type="password" autocomplete="current-password"><button type="button" class="pw-toggle" data-target="siPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><a href="#" class="forgot to-forgot">Forgot password?</a><span class="field-err err-block" id="siPassErr"></span></div>
+      <div class="field"><label for="siEmail">Email address or Phone number</label><input id="siEmail" type="text" autocomplete="username" placeholder="juan@email.com or 09XXXXXXXXX"><span class="field-err" id="siEmailErr"></span></div>
+      <div class="field"><label for="siPass">Password</label><div class="pw-wrap"><input id="siPass" type="password" autocomplete="current-password" placeholder="Enter your password"><button type="button" class="pw-toggle" data-target="siPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><a href="#" class="forgot to-forgot">Forgot password?</a><span class="field-err err-block" id="siPassErr"></span></div>
       <div class="err" id="siErr"></div>
       <button class="btn-full" type="submit" style="margin-top:18px">Sign In </button>
       <p class="alt">New to LokaLink? <a href="#" class="to-register">Register Resident</a></p>
@@ -193,7 +193,7 @@
         <div class="field">
           <label for="fpEmail">Email address</label>
           <div style="display:flex;gap:10px;align-items:flex-end">
-            <input id="fpEmail" type="email" autocomplete="email" style="flex:1">
+            <input id="fpEmail" type="email" autocomplete="email" placeholder="juan@email.com" style="flex:1">
             <button type="button" id="fpSendCode" class="m-next" style="height:46px;border-radius:14px;padding:0 18px;white-space:nowrap;flex-shrink:0">Send reset link</button>
           </div>
         </div>
@@ -296,15 +296,15 @@
       <!-- STEP 1: Personal Info + Contact -->
       <div id="rgPage1">
         <div class="row2">
-          <div class="field"><label for="rgFirst">First name</label><input id="rgFirst" autocomplete="given-name" placeholder="e.g. Juan" maxlength="50"><span class="field-err" id="rgFirstErr"></span></div>
-          <div class="field"><label for="rgLast">Last name</label><input id="rgLast" autocomplete="family-name" placeholder="e.g. Dela Cruz" maxlength="50"><span class="field-err" id="rgLastErr"></span></div>
+          <div class="field"><label for="rgFirst">First name</label><input id="rgFirst" autocomplete="given-name" placeholder="Juan" maxlength="50"><span class="field-err" id="rgFirstErr"></span></div>
+          <div class="field"><label for="rgLast">Last name</label><input id="rgLast" autocomplete="family-name" placeholder="Dela Cruz" maxlength="50"><span class="field-err" id="rgLastErr"></span></div>
         </div>
-        <div class="field"><label for="rgPrecinct">Precinct number</label><input id="rgPrecinct" placeholder="e.g. 1234A" maxlength="20"><span class="field-err" id="rgPrecinctErr"></span></div>
+        <div class="field"><label for="rgPrecinct">Precinct number</label><input id="rgPrecinct" placeholder="1234A" maxlength="20"><span class="field-err" id="rgPrecinctErr"></span></div>
         <div class="row2">
-          <div class="field"><label for="rgBirth">Birthday</label><input id="rgBirth" type="date"><span class="field-err" id="rgBirthErr"></span></div>
+          <div class="field"><label for="rgBirth">Birthday</label><input id="rgBirth" type="date" placeholder="MM/DD/YYYY"><span class="field-err" id="rgBirthErr"></span></div>
           <div class="field"><label for="rgSex">Sex</label><select id="rgSex"><option value="">Select</option><option>Female</option><option>Male</option></select><span class="field-err" id="rgSexErr"></span></div>
         </div>
-        <div class="field"><label for="rgAddress">Complete Barangay San Jose address</label><textarea id="rgAddress" placeholder="e.g. 123 Rizal St., Barangay San Jose, Biñan, Laguna" maxlength="300" style="min-height:70px"></textarea><span class="field-err" id="rgAddressErr"></span></div>
+        <div class="field"><label for="rgAddress">Complete Barangay San Jose address</label><textarea id="rgAddress" placeholder="123 Rizal St., Barangay San Jose, Biñan, Laguna" maxlength="300" style="min-height:70px"></textarea><span class="field-err" id="rgAddressErr"></span></div>
         <div class="divider"></div>
 
         <!-- Toggle Email/Phone -->
@@ -315,7 +315,7 @@
 
         <!-- Email -->
         <div id="rgEmailSection">
-          <div class="field"><label for="rgEmail">Email address</label><input id="rgEmail" type="email" autocomplete="email" placeholder="e.g. juan@email.com" maxlength="100"><span class="field-err" id="rgEmailErr"></span></div>
+          <div class="field"><label for="rgEmail">Email address</label><input id="rgEmail" type="email" autocomplete="email" placeholder="juan@email.com" maxlength="100"><span class="field-err" id="rgEmailErr"></span></div>
           <div class="row2">
             <div class="field"><label for="rgPass">Password</label><div class="pw-wrap"><input id="rgPass" type="password" autocomplete="new-password" placeholder="At least 8 characters" maxlength="64"><button type="button" class="pw-toggle" data-target="rgPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><p class="hint">Use at least 8 characters.</p><span class="field-err" id="rgPassErr"></span></div>
             <div class="field"><label for="rgConfirm">Confirm password</label><div class="pw-wrap"><input id="rgConfirm" type="password" autocomplete="new-password" placeholder="Re-enter password" maxlength="64"><button type="button" class="pw-toggle" data-target="rgConfirm"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span class="field-err" id="rgConfirmErr"></span></div>
@@ -421,12 +421,12 @@
           </button>
         </div>
         <div class="row2">
-          <div class="field"><label>First name</label><input id="pfFirst"></div>
-          <div class="field"><label>Last name</label><input id="pfLast"></div>
+          <div class="field"><label>First name</label><input id="pfFirst" placeholder="Juan"></div>
+          <div class="field"><label>Last name</label><input id="pfLast" placeholder="Dela Cruz"></div>
         </div>
-        <div class="field"><label>Precinct number</label><input id="pfPrecinct"></div>
+        <div class="field"><label>Precinct number</label><input id="pfPrecinct" placeholder="1234A"></div>
         <div class="row2">
-          <div class="field"><label>Birthday</label><input id="pfBirth" type="date"></div>
+          <div class="field"><label>Birthday</label><input id="pfBirth" type="date" placeholder="MM/DD/YYYY"></div>
           <div class="field"><label>Sex</label>
             <select id="pfSex">
               <option value="">Select</option>
@@ -435,7 +435,7 @@
             </select>
           </div>
         </div>
-        <div class="field"><label>Complete Barangay San Jose address</label><textarea id="pfAddress"></textarea></div>
+        <div class="field"><label>Complete Barangay San Jose address</label><textarea id="pfAddress" placeholder="123 Rizal St., Barangay San Jose, Biñan, Laguna"></textarea></div>
         <div class="field"><label>Email address / Phone number</label><input id="pfEmail" type="text" readonly style="opacity:.6;cursor:not-allowed"></div>
         <div class="err" id="pfErr"></div>
         <div class="ok-msg" id="pfMsg"></div>

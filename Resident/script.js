@@ -71,10 +71,8 @@ $(function () {
 
   // Render service cards
   $.each(services, function (i, s) {
-    var n = ('0' + (i + 1)).slice(-2);
     $('#serviceGrid').append(
       '<article class="card" data-id="' + i + '" data-title="' + s.title + '">' +
-        '<span class="num">' + n + '</span>' +
         '<div class="ico ' + s.cls + '"><svg viewBox="0 0 24 24">' + s.icon + '</svg></div>' +
         '<h3>' + s.title + '</h3><p>' + s.desc + '</p>' +
       '</article>'

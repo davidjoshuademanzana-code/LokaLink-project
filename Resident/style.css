@@ -71,7 +71,6 @@ svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-lin
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:50px}
 .card{position:relative;background:#fff;border:1px solid var(--line);border-radius:24px;padding:20px 20px 0;transition:.25s;cursor:pointer}
 .card:hover{border-color:#bcd5c3;box-shadow:0 14px 30px rgba(20,57,31,.08);transform:translateY(-3px)}
-.card .num{position:absolute;top:20px;right:20px;font-size:10px;font-weight:700;background:#f1f3ee;color:var(--muted);border-radius:999px;padding:5px 9px}
 .card .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:19px}
 .card h3{margin-top:30px;font-size:18px;font-weight:700;letter-spacing:-.02em}
 .card p{margin-top:12px;font-size:13px;color:var(--muted);min-height:40px}
