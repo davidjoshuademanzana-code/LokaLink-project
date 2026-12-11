@@ -9,32 +9,42 @@ function initEmailJS() {
 }
 
 export async function sendReadyForPickup({ toEmail, toName, refNumber, service }) {
+    console.log('sendReadyForPickup called with:', { toEmail, toName, refNumber, service });
     try {
-        await emailjs.send(EMAILJS_SERVICE_ID, TEMPLATE_READY_FOR_PICKUP, {
+        var result = await emailjs.send(EMAILJS_SERVICE_ID, TEMPLATE_READY_FOR_PICKUP, {
             to_email: toEmail,
             to_name: toName,
             ref_number: refNumber,
             service: service
         });
-        console.log('Ready for pickup email sent to', toEmail);
+        console.log('Ready for pickup email sent successfully:', result);
+        return { success: true, result };
     } catch (e) {
-        console.error('Ready for pickup email failed:', e);
+        console.error('Ready for pickup email FAILED:', e);
+        console.error('Error details:', e.message, e.text, e.status);
+        return { success: false, error: e.message };
     }
 }
 
 export async function sendDisapproved({ toEmail, toName, refNumber, service, reason }) {
+    console.log('sendDisapproved called with:', { toEmail, toName, refNumber, service, reason });
     try {
-        await emailjs.send(EMAILJS_SERVICE_ID, TEMPLATE_DISAPPROVED, {
+        var result = await emailjs.send(EMAILJS_SERVICE_ID, TEMPLATE_DISAPPROVED, {
             to_email: toEmail,
             to_name: toName,
             ref_number: refNumber,
             service: service,
             reason: reason || 'No reason provided.'
         });
-        console.log('Disapproval email sent to', toEmail);
+        console.log('Disapproval email sent successfully:', result);
+        return { success: true, result };
     } catch (e) {
-        console.error('Disapproval email failed:', e);
+        console.error('Disapproval email FAILED:', e);
+        console.error('Error details:', e.message, e.text, e.status);
+        return { success: false, error: e.message };
     }
 }
 
 export { initEmailJS };
+
+

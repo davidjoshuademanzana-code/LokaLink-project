@@ -173,7 +173,8 @@ $(function () {
   $('#adLoginForm').on('submit', async function (e) {
     e.preventDefault();
     var form = this, email = $.trim($('#adEmail').val()).toLowerCase(), pass = $('#adPass').val();
-    if (!/^\S+@\S+\.\S+$/.test(email)) return adErr('This account does not have admin access.');
+    if (!email) return adErr('Please Enter a Valid Admin email address');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return adErr('Please Enter a Valid Admin email address');
     if (!pass) return adErr('Enter your password.');
     if (!isFirebaseConfigured) return adErr('Firebase is not configured yet.');
     var $btn = $(form).find('[type="submit"]').prop('disabled', true);
@@ -186,10 +187,9 @@ $(function () {
       var msg;
       if (err.code === 'auth/too-many-requests') {
         msg = 'Too many attempts. Please try again later.';
-      } else if (err.code === 'auth/invalid-credential') {
-        msg = 'This account does not have admin access.';
       } else {
-        msg = 'This account does not have admin access.';
+        // All other auth errors (invalid-credential, user-not-found, wrong-password, etc.) = wrong credentials
+        msg = 'Incorrect Admin Email or Password';
       }
       adErr(msg);
     } finally {
@@ -460,8 +460,10 @@ $(function () {
         var res = resOf(r);
         var userSnap = await getDoc(doc(db, 'users', r.rid));
         var userData = userSnap.exists() ? userSnap.data() : {};
-        var email = userData.email || null;
+        // If email field is empty, try loginEmail (for phone registrations)
+        var email = userData.email || userData.loginEmail || null;
         var phone = userData.phone || null;
+        console.log('User data - email:', email, 'phone:', phone, 'loginEmail:', userData.loginEmail);
 
         // Update existing notification or create new one
         var notifTitle = '';
@@ -508,8 +510,32 @@ $(function () {
         }
 
         // Send email notification for users with email
-        if (n === 4 && email) {
-          await sendReadyForPickup({ toEmail: email, toName: res.name, refNumber: id, service: r.service });
+        if (n === 4) {
+          if (email && !email.endsWith('@phone.lokalink.com')) {
+            console.log('Ready for pickup: sending email to', email);
+            toast('Sending email to ' + email + '...', 'info');
+            var emailResult = await sendReadyForPickup({ toEmail: email, toName: res.name, refNumber: id, service: r.service });
+            if (emailResult.success) {
+              toast('Email sent successfully to ' + email, 'success');
+            } else {
+              toast('Email send failed: ' + emailResult.error, 'error');
+            }
+          } else {
+            console.log('Ready for pickup: no valid email (email=' + email + ')');
+            toast('No email to send - email: ' + email, 'warning');
+          }
+        }
+        
+        // Send SMS notification for users with phone
+        if (n === 4 && res.phone) {
+          var smsMessage = 'LokaLink: Your request for ' + r.service + ' (Ref: ' + id + ') is ready for pickup at the barangay office.';
+          await sendSMS(res.phone, smsMessage);
+        }
+        
+        // Send SMS for released (stage 5)
+        if (n === 5 && res.phone) {
+          var smsMsgReleased = 'LokaLink: Your request for ' + r.service + ' (Ref: ' + id + ') has been released.';
+          await sendSMS(res.phone, smsMsgReleased);
         }
       } catch (e) { console.error('Notification failed:', e); }
     } catch (err) {
@@ -567,6 +593,25 @@ $(function () {
           var userData = userSnap.exists() ? userSnap.data() : {};
           var email = userData.email || null;
           if (email) await sendDisapproved({ toEmail: email, toName: res.name, refNumber: id, service: r.service, reason: reason });
+          
+          // Send email for disapproved
+          if (email && !email.endsWith('@phone.lokalink.com')) {
+            console.log('Disapproved: sending email to', email);
+            toast('Sending disapproval email to ' + email + '...', 'info');
+            var emailResult2 = await sendDisapproved({ toEmail: email, toName: res.name, refNumber: id, service: r.service, reason: reason });
+            if (emailResult2.success) {
+              toast('Disapproval email sent to ' + email, 'success');
+            } else {
+              toast('Disapproval email send failed: ' + emailResult2.error, 'error');
+            }
+          }
+          
+          // Send SMS for disapproved
+          var phone = userData.phone || null;
+          if (phone) {
+            var smsMsgDisapproved = 'LokaLink: Your request for ' + r.service + ' (Ref: ' + id + ') has been disapproved. Reason: ' + reason;
+            await sendSMS(phone, smsMsgDisapproved);
+          }
         } catch (e) { console.error('Disapproval notification failed:', e); }
       } catch (err) {
         console.error('Disapprove failed:', err);
@@ -947,4 +992,16 @@ $(function () {
   });
   $(document).on('keydown', function (e) { if (e.key === 'Escape') closeOvl(); });
 });
+
+
+
+
+
+
+
+
+
+
+
+
 

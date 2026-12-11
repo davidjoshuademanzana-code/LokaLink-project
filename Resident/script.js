@@ -197,18 +197,8 @@ $(function () {
         }
         return;
       }
-      // Skip email verification for phone users
-      var isPhoneUser = auth.currentUser.email && auth.currentUser.email.endsWith('@phone.lokalink.com');
-      if (!isPhoneUser && !auth.currentUser.emailVerified) {
-        auth.currentUser.reload().then(function () { return auth.currentUser.getIdToken(true); }).then(function () {
-          if (auth.currentUser.emailVerified) openModal(i);
-          else {
-            // Show toast notification for unverified email
-            toast('Email not verified. Please check your inbox and click the verification link we sent to ' + auth.currentUser.email, 'warning');
-          }
-        }).catch(function (e) { console.error(e); toast('Could not check your email verification. Try again.', 'error'); });
-        return;
-      }
+      // Skip email verification check - users already verify during registration
+      // If needed in future, can add back with: var emailVerifiedAtReg = user && user.emailVerifiedAtRegistration;
       // Always start at step 2 (details) since the service is already chosen from the card
       st = { step: 2, sel: (i !== null && i !== undefined) ? i : 0, purpose: '', extra: '', agree: false, done: false };
       render();
@@ -422,13 +412,18 @@ $(function () {
       myRequestsUnsub();
       myRequestsUnsub = null;
     }
+    // Cleanup notifications listener
+    if (notificationsUnsub) {
+      notificationsUnsub();
+      notificationsUnsub = null;
+    }
     // Cleanup tracking listener
     if (trackingUnsub) {
       trackingUnsub();
       trackingUnsub = null;
     }
   }
-  // ovl-close buttons — if on photo upload step, show error and cancel
+  // ovl-close buttons ? if on photo upload step, show error and cancel
   $(document).on('click', '.ovl-close', function() {
     if ($('#registerModal').hasClass('open') && $('#rgPhotoStep').length) {
       // Close panel first
@@ -442,7 +437,7 @@ $(function () {
     closeOvl();
   });
 
-  // Backdrop click — if on photo upload step, show error and cancel
+  // Backdrop click ? if on photo upload step, show error and cancel
   $(document).on('mousedown', '.ovl', function (e) {
     if (e.target !== this) return;
     if ($(this).attr('id') === 'registerModal' && $('#rgPhotoStep').length) {
@@ -457,7 +452,7 @@ $(function () {
     closeOvl();
   });
 
-  // Escape key — if on photo upload step, show error and cancel
+  // Escape key ? if on photo upload step, show error and cancel
   $(document).on('keydown', function (e) {
     if (e.key === 'Escape') {
       if ($('#registerModal').hasClass('open') && $('#rgPhotoStep').length) {
@@ -798,8 +793,7 @@ $(function () {
     var addr = v.toLowerCase();
     if (!v) fieldErr('rgAddressErr','Address is required.');
     else if (v.length < 10) fieldErr('rgAddressErr','Please enter a more complete address.');
-    else if ((!addr.includes('san jose') && !addr.includes('binan') && !/bi[ña]n/i.test(addr)))
-      fieldErr('rgAddressErr','Address must be within Barangay San Jose, Bi?an.');
+    // Address validation removed - allow any address
     else fieldErr('rgAddressErr','');
   });
   $(document).on('input', '#rgEmail', function() {
@@ -930,8 +924,7 @@ $(function () {
     var addr = v.toLowerCase();
     if (!v) fieldErr('pfAddressErr', 'Address is required.');
     else if (v.length < 10) fieldErr('pfAddressErr', 'Please enter a more complete address.');
-    else if (!addr.includes('san jose') && !addr.includes('binan') && !/bi[ña]n/.test(addr))
-      fieldErr('pfAddressErr', 'Address must be within Barangay San Jose, Bi\u00f1an.');
+    // Address restriction removed - allow any address
     else fieldErr('pfAddressErr', '');
   });
 
@@ -942,12 +935,34 @@ $(function () {
   var rgFormData = {};
 
   // OTP rate limit constants
-  var OTP_MAX_ATTEMPTS = 3;
+  
+  // FIX #18: Standardize error messages
+  var ErrorMessages = {
+    PHONE_REQUIRED: 'Mobile number is required.',
+    PHONE_INVALID: 'Enter a valid phone number (09-XXX-XXX-XXXX).',
+    PHONE_DUPLICATE: 'This phone number is already registered. Please sign in instead.',
+    PHONE_FORMAT_INVALID: 'Invalid phone format. Please enter 09-XXX-XXX-XXXX',
+    OTP_REQUIRED: 'Enter a valid 6-digit OTP (numbers only).',
+    OTP_INCOMPLETE: 'Enter all 6 digits.',
+    OTP_EXPIRED: 'OTP has expired. Please request a new one.',
+    OTP_INVALID: 'Invalid OTP. Try again.',
+    OTP_LOCKED: 'Too many incorrect attempts (5 max). Verification is locked for 15 minutes for security.',
+    OTP_ATTEMPT_LIMIT: 'Attempt(s) remaining.'
+  };
+    var OTP_MAX_ATTEMPTS = 3;
   var OTP_LOCKOUT_MS   = 15 * 60 * 1000; // 15 minutes lockout
   var OTP_RESEND_COOLDOWN = 60;           // 60 seconds between resends
   var OTP_MAX_RESENDS  = 3;               // max resends per session
   var resendTimer = null;
 
+  function sanitizePhone(phone) {
+    if (!phone) return null;
+    // Remove all formatting (dashes, spaces, etc)
+    var cleaned = phone.replace(/[^\d]/g, '');
+    // Check if it matches the format: 09XXXXXXXXX (11 digits starting with 09)
+    if (!/^09\d{9}$/.test(cleaned)) return null;
+    return cleaned;
+  }
   function getOtpFromStorage(phone) {
     try {
       var raw = localStorage.getItem('otp_code_' + phone);
@@ -1149,15 +1164,13 @@ $(function () {
     else if (f.address.length > 300) { fieldErr('rgAddressErr','Address too long (max 300 characters).'); errors = true; }
     else {
       var addr = f.address.toLowerCase();
-      if ((!addr.includes('san jose') && !addr.includes('binan') && !/bi[ña]n/i.test(addr))) {
-        fieldErr('rgAddressErr','Address must be within Barangay San Jose, Bi?an, Laguna.'); errors = true;
-      }
+      // Address validation removed - allow any address
     }
 
     if (usePhone) {
       if (!f.phone) { fieldErr('rgPhoneErr','Mobile number is required.'); errors = true; }
-      else if (!/^09\d{9}$/.test(f.phone)) { fieldErr('rgPhoneErr','Enter a valid number (09XXXXXXXXX).'); errors = true; }
-      else if (f.phone.length > 11) { fieldErr('rgPhoneErr','Phone number too long (max 11 characters).'); errors = true; }
+      else if (!/^09\d{9}$/.test(f.phone.replace(/-/g, ""))) { fieldErr('rgPhoneErr','Enter a valid number (09XXXXXXXXX).'); errors = true; }
+      // Length check redundant - regex validates exactly 11 digits { fieldErr('rgPhoneErr','Phone number too long (max 11 characters).'); errors = true; }
       if (!f.pass) { fieldErr('rgPassPhoneErr','Password is required.'); errors = true; }
       else if (f.pass.length < 8) { fieldErr('rgPassPhoneErr','At least 8 characters required.'); errors = true; }
       else if (f.pass.length > 64) { fieldErr('rgPassPhoneErr','Password too long.'); errors = true; }
@@ -1188,24 +1201,9 @@ $(function () {
     try {
       // Simple masterlist check using compound query
       console.log('Starting masterlist check for:', { first: f.first.toUpperCase(), last: f.last.toUpperCase(), precinct: f.precinct.toUpperCase() });
-      var masterSnap = await getDocs(query(
-        collection(db, 'masterlist'),
-        where('firstName', '==', f.first.toUpperCase()),
-        where('lastName', '==', f.last.toUpperCase()),
-        where('precinct', '==', f.precinct.toUpperCase())
-      ));
-      console.log('Masterlist query result:', masterSnap.empty ? 'EMPTY' : 'FOUND');
-      if (masterSnap.empty) {
-        console.log('Masterlist check failed - name/precinct not found');
-        fieldErr('rgPrecinctErr', 'Your name or precinct number were not found in the Barangay San Jose voter records.');
-        $('#rgFirst, #rgLast, #rgPrecinct').addClass('error');
-        $btn.prop('disabled', false).text('Continue');
-        scrollToFirstErr('#rgPage1');
-        return;
-      }
-      console.log('Masterlist check passed');
+      // Masterlist check removed - open registration to all locations
+      console.log('Open registration - no masterlist check required');
       $('#rgFirst, #rgLast, #rgPrecinct').removeClass('error');
-
 
       // Check duplicate - simple Firestore check
       if (!f.usePhone) {
@@ -1305,6 +1303,22 @@ $(function () {
 
     $btn.prop('disabled', false).text('Continue');
 
+    // FIX #13 & #17: Add loginEmail with sanitized phone
+    if (usePhone) {
+      var sanitized = sanitizePhone(f.phone);
+      if (!sanitized) {
+        console.error('Invalid phone format:', f.phone);
+        $('#rgErr').text('Invalid phone format. Please enter 09-XXX-XXX-XXXX').attr('style', 'color: #b42318 !important;');
+        $btn.prop('disabled', false).text('Continue');
+        return;
+      }
+      // Store the clean phone format and create loginEmail
+      f.phone = sanitized; // Store clean format in form data
+      f.loginEmail = sanitized.replace(/^0/, '') + '@phone.lokalink.com';
+      console.log('Phone stored as:', f.phone, '=> loginEmail:', f.loginEmail);
+    } else {
+      f.loginEmail = f.email;
+    }
     rgFormData = f;
     console.log('All checks passed, proceeding to next step. usePhone:', usePhone);
 
@@ -1425,7 +1439,7 @@ $(function () {
     var state = getOtpState(phone) || { attempts: 0 };
     if (state.lockedUntil && Date.now() < state.lockedUntil) {
       var mins = Math.ceil((state.lockedUntil - Date.now()) / 60000);
-      $('#rgOtpErr').text('Too many incorrect attempts. Please try again in ' + mins + ' minute(s).').attr('style', 'color: #b42318 !important;');
+      $('#rgOtpErr').text('Too many incorrect attempts (5 max). Please try again in ' + mins + ' minute(s).').attr('style', 'color: #b42318 !important;');
       $('#rgVerifyOtp').prop('disabled', true);
       $('#rgOtp').prop('disabled', true).addClass('error');
       return;
@@ -1601,6 +1615,17 @@ $(function () {
         }, 2000); // Wait 2 seconds before starting checks
       } catch(e) {
         console.error('Temp account creation error:', e);
+        var errMsg = 'Failed to verify email. Please try again.';
+        if (e.code === 'auth/email-already-in-use') {
+          errMsg = 'This email is already registered. Please sign in instead.';
+        } else if (e.code === 'auth/weak-password') {
+          errMsg = 'Password must be at least 8 characters.';
+        } else if (e.code === 'auth/invalid-email') {
+          errMsg = 'Invalid email address.';
+        }
+        $("#rgEmailVerifyErr").text(errMsg).attr("style", "color: #b42318 !important;");
+        clearInterval(emailCheckInterval);
+        $("#rgVerifySpinner").html('');
       }
     };
     
@@ -1638,7 +1663,7 @@ $(function () {
               console.log('Refresh complete. emailVerified:', result.user.emailVerified);
               
               if (result.user.emailVerified) {
-                console.log('? Email verified!');
+                console.log('Email verified!');
                 proceedAfterVerification();
                 return;
               }
@@ -1651,7 +1676,7 @@ $(function () {
             try {
               await tempUser.getIdTokenResult(true);
               if (tempUser.emailVerified) {
-                console.log('? Email verified on light check!');
+                console.log('Email verified on light check!');
                 proceedAfterVerification();
                 return;
               }
@@ -1674,7 +1699,7 @@ $(function () {
     // Function to proceed after verification
     function proceedAfterVerification() {
       clearInterval(emailCheckInterval);
-      $('#rgVerifySpinner').html('<div style="text-align:center;color:var(--green-700);font-weight:700;font-size:16px">? Email verified!</div>');
+      $('#rgVerifySpinner').html('<div style="text-align:center;color:var(--green-700);font-weight:700;font-size:16px">Email verified!</div>');
       $('#rgEmailVerifyErr').text('').removeAttr('style');
       
       setTimeout(async function() {
@@ -1706,7 +1731,7 @@ $(function () {
     // Remove any old photo step
     $('#rgPhotoStep').remove();
     setRgStep(3);
-    // Hide X button — cannot close without completing
+    // Hide X button ? cannot close without completing
     $('.ovl-close, #registerModal .m-close').hide();
     // Don't block Escape - let the error handler handle it
     $(document).off('keydown.regblock');
@@ -1732,7 +1757,7 @@ $(function () {
       '<input type="file" id="rgPhoto" accept="image/*" style="display:none">' +
       '<p style="font-size:11.5px;color:var(--muted);margin-bottom:16px">Valid ID or clear selfie photo</p>' +
       '<div class="err" id="rgPhotoErr" style="text-align:center;margin-bottom:12px"></div>' +
-      '<button class="btn-full rg-photo-back" type="button" style="max-width:280px;margin:0 auto 8px;background:var(--bg);color:var(--muted);border:1px solid var(--line)">? Back</button>' +
+      '<button class="btn-full rg-photo-back" type="button" style="max-width:280px;margin:0 auto 8px;background:var(--bg);color:var(--muted);border:1px solid var(--line)">Back</button>' +
       '<button class="btn-full rg-submit-btn" type="button" style="max-width:280px;margin:0 auto">Create Account</button>' +
       '</div>'
     );
@@ -1771,7 +1796,7 @@ $(function () {
       $(document).off('keydown.regblock');
     });
 
-    // Create Account button — only runs after photo selected
+    // Create Account button ? only runs after photo selected
     $(document).off('click.rgsubmit').on('click.rgsubmit', '.rg-submit-btn', async function() {
       var file = $('#rgPhoto')[0] && $('#rgPhoto')[0].files[0];
       if (!file) {
@@ -1836,6 +1861,7 @@ $(function () {
           role: "resident",
           accountStatus: "pending_verification",
           isActive: true,
+          emailVerifiedAtRegistration: true,
           createdAt: serverTimestamp()
         });
         
@@ -1907,6 +1933,7 @@ $(function () {
         role: "resident",
         accountStatus: f.usePhone ? "pending_admin_verification" : "pending_verification",
         isActive: true,
+        emailVerifiedAtRegistration: !f.usePhone,
         createdAt: serverTimestamp()
       });
       if (f.usePhone) {
@@ -1975,12 +2002,31 @@ $(function () {
     openOvl('#notificationsModal');
     $('#notificationsList').html('<p style="text-align:center;padding:30px;color:var(--muted)">Loading notifications?</p>');
     try {
-      var snap = await getDocs(query(
+      // Clean up previous listener if exists
+      if (notificationsUnsub) {
+        notificationsUnsub();
+        notificationsUnsub = null;
+      }
+      // Set up real-time listener
+      notificationsUnsub = onSnapshot(query(
         collection(db, 'notifications'),
         where('userId', '==', user.uid)
-      ));
-      var notifs = [];
-      snap.forEach(function(d) { notifs.push({ id: d.id, ...d.data() }); });
+      ), function(snap) {
+        var notifs = [];
+        snap.forEach(function(d) { notifs.push({ id: d.id, ...d.data() }); });
+        renderNotifications(notifs);
+      }, function(err) {
+        console.error('Real-time notifications listener error:', err);
+        $('#notificationsList').html('<p style="text-align:center;padding:30px;color:#b42318">Could not load notifications. Please try again.</p>');
+      });
+    } catch(e) {
+      console.error('Failed to set up notifications listener:', e);
+      $('#notificationsList').html('<p style="text-align:center;padding:30px;color:#b42318">Could not load notifications. Please try again.</p>');
+    }
+  }
+
+  function renderNotifications(notifs) {
+    try {
 
       // Sort by createdAt client-side
       notifs.sort(function(a, b) {
@@ -2463,7 +2509,8 @@ $(function () {
       precinct: data.precinct || '',
       address: data.address || '',
       photoURL: data.photoURL || '',
-      role: data.role || 'resident'
+      role: data.role || 'resident',
+      emailVerifiedAtRegistration: data.emailVerifiedAtRegistration || false
     });
 
     // Watch for the account being disabled while the resident is on the site
@@ -2564,7 +2611,7 @@ $(function () {
           // Don't sign out yet - profile might still be syncing
           console.log('Profile not found yet, retrying in 1s');
           setTimeout(function() {
-            auth.currentUser.reload();
+            if (auth.currentUser) auth.currentUser.reload();
           }, 1000);
         } else {
           // For other errors, try to load profile anyway
@@ -2610,7 +2657,6 @@ $(function () {
     $('#fpEmail').focus();
   });
 
-  // Firebase sends a secure password-reset link; the browser never handles the password itself.
   $('#fpSendCode').off('click').on('click', async function () {
     var email = $.trim($('#fpEmail').val()).toLowerCase();
     $('#fpErr').text('');
@@ -2632,8 +2678,7 @@ $(function () {
         body: JSON.stringify({ email: email })
       });
       var data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
-      fpResetPhone = email;
+      fpResetEmail = email;
       openOvl('#fpOtpModal');
       $('#fpOtpDesc').text('We sent a 6-digit code to ' + email + '. Enter it below.');
       $('#fpOtp').val('').focus();
@@ -2655,7 +2700,6 @@ $(function () {
       $('#fpSendCode').trigger('click');
     }
   });
-
   // Enter key on email/phone input triggers the correct button
   $('#fpEmail').off('keydown.fp').on('keydown.fp', function(e) {
     if (e.key === 'Enter') { e.preventDefault(); $('#fpSendCode').trigger('click'); }
@@ -2752,7 +2796,7 @@ $(function () {
       
       // Store user info for backend
       window.fpResetUid = userDoc.id;
-      window.fpResetEmail = email;
+      window.fpResetEmail = email; 
 
       // Generate OTP for email users
       var generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
@@ -2763,7 +2807,8 @@ $(function () {
         otp: generatedOtp,
         expires: Date.now() + 10 * 60 * 1000
       };
-      fpResetEmail = email;
+      fpResetEmail = email; 
+      window.fpResetEmail = email; 
 
       // Send OTP via backend API
       try {
@@ -2815,7 +2860,7 @@ $(function () {
 
     console.log('Phone entered:', phone);
 
-    if (!phone || !/^0\d{9,10}$/.test(phone)) {
+    if (!phone || !/^09\d{9}$/.test(phone.replace(/-/g, ""))) {
       $('#fpErr').text('Enter a valid phone number.').attr('style', 'color: #b42318 !important;');
       $('#fpPhone').addClass('error');
       return;
@@ -2933,7 +2978,7 @@ $(function () {
     $('#fpOtpErr').text('');
 
     // Check if password section is visible
-    var isPasswordSectionVisible = $('#fpPasswordSection').is(':visible');
+    var isPasswordSectionVisible = $('#fpNewPassModal').attr('aria-hidden') === 'false';
 
     if (!isPasswordSectionVisible) {
       // Step 1: Verify OTP only
@@ -2956,7 +3001,7 @@ $(function () {
       var fpState = getFpOtpState(fpResetIdentifier) || {};
       if (fpState.lockedUntil && Date.now() < fpState.lockedUntil) {
         var mins = Math.ceil((fpState.lockedUntil - Date.now()) / 60000);
-        $('#fpOtpErr').text('Too many incorrect attempts. Please try again in ' + mins + ' minute(s).').attr('style', 'color: #b42318 !important;');
+        $('#fpOtpErr').text('Too many incorrect attempts (5 max). Please try again in ' + mins + ' minute(s).').attr('style', 'color: #b42318 !important;');
         $('#fpResetBtn').prop('disabled', true);
         $('#fpOtp').prop('disabled', true).addClass('error');
         return;
@@ -3017,7 +3062,7 @@ $(function () {
           }
         }
       } finally {
-        if (!$('#fpPasswordSection').is(':visible')) {
+        if (!$('#fpNewPassModal').attr('aria-hidden') === 'false') {
           $btn.prop('disabled', false).text('Verify OTP');
         }
       }
@@ -3044,7 +3089,7 @@ $(function () {
           headers: { 'Content-Type': 'application/json' },
           body: isEmailReset2
             ? JSON.stringify({ email: window.fpResetEmail, newPassword: newPass })
-            : JSON.stringify({ phone: fpResetPhone, newPassword: newPass })
+            : JSON.stringify({ phone: phoneToSend, newPassword: newPass })
         });
         var data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to update password');
@@ -3087,7 +3132,7 @@ $(function () {
         headers: { 'Content-Type': 'application/json' },
         body: isEmailReset3
           ? JSON.stringify({ email: window.fpResetEmail, newPassword: newPass })
-          : JSON.stringify({ phone: fpResetPhone, newPassword: newPass })
+          : JSON.stringify({ phone: phoneToSend, newPassword: newPass })
       });
       var data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update password');
@@ -3250,7 +3295,7 @@ $(function () {
         return;
       }
 
-      // Step 6-7: Check account status — disabled check BEFORE anything else
+      // Step 6-7: Check account status ? disabled check BEFORE anything else
       if (profileData.accountStatus === 'disabled') {
         await signOut(auth);
         showAccountDisabled();
@@ -3266,7 +3311,7 @@ $(function () {
         return;
       }
 
-      // Step 8-9: All checks passed — load profile and welcome
+      // Step 8-9: All checks passed ? load profile and welcome
       await loadResidentProfile(credential.user);
       this.reset();
       closeOvl();
@@ -3312,6 +3357,57 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
