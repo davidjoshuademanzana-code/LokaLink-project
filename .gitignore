@@ -1,0 +1,30 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Secrets
+serviceAccountKey.json
+logo-base64.txt
+san_jose_db.xlsx - SAN JOSE.csv
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Logs
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Editor settings
+.vscode/
+
+# Firebase local files
+.firebase/
+firebase-debug.log

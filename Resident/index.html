@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Request barangay certificates and track your requests online.">
+<title>LokaLink – Barangay San Jose E-Services</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="/logo.png">
+<link rel="stylesheet" href="/Resident/style.css?v=29">
+</head>
+<body>
+
+<!-- Header -->
+<header class="header" id="header">
+  <div class="container">
+    <a href="#home" class="brand">
+      <div class="brand-icon"><img src="/binan_logo.jpg" alt="Binan Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></div>
+      <div class="brand-icon"><img src="/logo.png" alt="Barangay San Jose Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></div>
+      <div>
+        <div class="brand-name">Loka<span>Link</span></div>
+        <div class="brand-sub">BARANGAY SAN JOSE</div>
+      </div>
+    </a>
+    <nav class="nav">
+      <a href="#home" class="active" data-target="home">Home</a>
+      <a href="#services" data-target="services">Services</a>
+    </nav>
+    <div class="actions">
+      <a href="#" class="signin">Sign In</a>
+      <a href="#" class="btn-register"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Register Resident</a>
+      <div class="user-box" id="userBox">
+        <span class="avatar" id="userAv"></span>
+        <span class="user-name" id="userName"></span>
+        <button class="btn-notifications" id="notificationsBtn" type="button">
+          <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+          <span class="notif-badge" id="notifBadge" hidden></span>
+        </button>
+        <button class="btn-my-requests" id="myRequestsBtn" type="button">
+          <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+          My Requests
+          <span class="req-badge" id="reqBadge" hidden>0</span>
+        </button>
+        <button class="btn-my-profile" id="myProfileBtn" type="button">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+          My Profile
+        </button>
+        <button class="btn-logout" id="logoutBtn" type="button"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>Log out</span></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- Hero -->
+<section class="hero" id="home">
+  <div class="container">
+    <h1>Barangay services,<br><span class="accent">without the long line.</span></h1>
+    <p>Request certificates, submit requirements, and follow every update online. Simple, transparent, and made for every resident.</p>
+    <div class="cta">
+      <a href="#" class="btn-primary open-modal"><b><svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/><path d="M14 2v6h6"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg></b><span>Request a document</span></a>
+    </div>
+    <div class="trust">
+      <span><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i>100% free services</span>
+      <span><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i>Verified status updates</span>
+      <span><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i>Secure resident data</span>
+    </div>
+  </div>
+</section>
+
+<!-- Services -->
+<section class="services" id="services">
+  <div class="container">
+    <div class="sec-head">
+      <div>
+        <div class="eyebrow">CITIZEN'S CHARTER</div>
+        <h2>What do you need today?</h2>
+        <p>Choose a document to see its requirements and begin your request. All services are free for verified residents.</p>
+      </div>
+    </div>
+    <div class="grid" id="serviceGrid"></div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section class="how" id="track">
+  <div class="container">
+    <div>
+      <span class="pill">HOW IT WORKS</span>
+      <h2>From request to release, every step is visible.</h2>
+      <p>No repeated visits and no guessing. Receive updates as your document moves through the barangay office.</p>
+    </div>
+    <div class="steps" id="steps"></div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="footer">
+  <div class="container">
+    <span>© 2026 LokaLink · Barangay San Jose E-Services</span>
+  </div>
+</footer>
+
+<!-- Request a document modal -->
+<div id="modal" aria-hidden="true">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="m-head">
+      <div>
+        <div class="m-step" id="mStep">STEP 1 OF 3</div>
+        <h3 id="mTitle">Request a document</h3>
+      </div>
+      <button class="m-close" id="mClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="m-prog" id="mProg"><i></i><i></i><i></i></div>
+    <div class="m-body" id="mBody"></div>
+    <div class="m-foot" id="mFoot">
+      <button class="m-cancel" id="mBack">Cancel</button>
+      <button class="m-next" id="mNext">Continue </button>
+    </div>
+  </div>
+</div>
+
+<!-- Track your request modal -->
+<div class="ovl" id="trackModal" aria-hidden="true">
+  <div class="dialog w660" role="dialog" aria-modal="true" aria-labelledby="trTitle">
+    <div class="m-head">
+      <div><div class="m-step gold">PUBLIC TRACKER</div><h3 id="trTitle">Track your request</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body">
+      <form class="t-search" id="trackForm">
+        <div class="box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="trRef" placeholder="LL-2026-K7M4P2XQ" autocomplete="off"></div>
+        <button class="m-next" type="submit">Check status</button>
+      </form>
+      <div id="trResult"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Sign in modal -->
+<div class="ovl" id="signinModal" aria-hidden="true">
+  <div class="dialog w620" role="dialog" aria-modal="true" aria-labelledby="siTitle">
+    <div class="m-head">
+      <div><div class="m-step gold">BARANGAY SAN JOSE</div><h3 id="siTitle">Welcome back</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form class="auth-body" id="signinForm" novalidate>
+      <div class="field"><label for="siEmail">Email address or Phone number</label><input id="siEmail" type="text" autocomplete="username" placeholder="your@email.com or 09XXXXXXXXX"><span class="field-err" id="siEmailErr"></span></div>
+      <div class="field"><label for="siPass">Password</label><div class="pw-wrap"><input id="siPass" type="password" autocomplete="current-password"><button type="button" class="pw-toggle" data-target="siPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><a href="#" class="forgot to-forgot">Forgot password?</a><span class="field-err err-block" id="siPassErr"></span></div>
+      <div class="err" id="siErr"></div>
+      <button class="btn-full" type="submit" style="margin-top:18px">Sign In </button>
+      <p class="alt">New to LokaLink? <a href="#" class="to-register">Register Resident</a></p>
+    </form>
+  </div>
+</div>
+
+<!-- Disabled account notice -->
+<div class="ovl" id="disabledModal" aria-hidden="true">
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dmTitle" style="max-width:420px">
+    <div class="m-head">
+      <div><div class="m-step" style="color:#b42318">ACCOUNT NOTICE</div><h3 id="dmTitle" style="color:#b42318">Your Account has been disabled</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body" style="text-align:center">
+      <div class="disabled-modal-icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      </div>
+      <p style="font-size:14px;line-height:1.6;color:var(--muted)">Your account has been disabled by the barangay administrator. Please contact the barangay office for assistance.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Forgot password modal -->
+<div class="ovl" id="forgotModal" aria-hidden="true">
+  <div class="dialog w620" role="dialog" aria-modal="true" aria-labelledby="fpTitle">
+    <div class="m-head">
+      <div><div class="m-step gold">BARANGAY SAN JOSE</div><h3 id="fpTitle">Reset your password</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form class="auth-body" id="forgotForm" novalidate>
+      <p style="font-size:13px;line-height:1.6;color:var(--muted);margin-bottom:4px">Enter your registered email or phone number and we will send you a secure code to reset your password.</p>
+
+      <!-- Toggle Email/Phone -->
+      <div class="rg-toggle" style="margin-bottom:12px">
+        <button type="button" class="rg-toggle-btn" id="fpUseEmail">Use Email</button>
+        <button type="button" class="rg-toggle-btn active" id="fpUsePhone">Use Phone</button>
+      </div>
+
+      <!-- Step 1: Email or Phone -->
+      <div id="fpEmailSection" style="display:none">
+        <div class="field">
+          <label for="fpEmail">Email address</label>
+          <div style="display:flex;gap:10px;align-items:flex-end">
+            <input id="fpEmail" type="email" autocomplete="email" style="flex:1">
+            <button type="button" id="fpSendCode" class="m-next" style="height:46px;border-radius:14px;padding:0 18px;white-space:nowrap;flex-shrink:0">Send reset link</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="fpPhoneSection">
+        <div class="field">
+          <label for="fpPhone">Mobile number</label>
+          <div style="display:flex;gap:10px;align-items:flex-end">
+            <input id="fpPhone" type="tel" placeholder="09XXXXXXXXX" style="flex:1">
+            <button type="button" id="fpSendOtp" class="m-next" style="height:46px;border-radius:14px;padding:0 18px;white-space:nowrap;flex-shrink:0">Send OTP</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="err" id="fpErr"></div>
+      <div class="ok-msg" id="fpMsg"></div>
+      <p class="alt">Remembered it? <a href="#" class="to-signin">Back to Sign In</a></p>
+    </form>
+  </div>
+</div>
+
+<!-- OTP Verification Modal for Password Reset -->
+<div class="ovl" id="fpOtpModal" aria-hidden="true">
+  <div class="dialog w620" role="dialog" aria-modal="true" aria-labelledby="fpOtpTitle">
+    <div class="m-head">
+      <div><div class="m-step gold">BARANGAY SAN JOSE</div><h3 id="fpOtpTitle">Verify OTP</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form class="auth-body" id="fpOtpForm" novalidate>
+      <div style="text-align:center;margin-bottom:20px">
+        <h4 style="font-size:20px;font-weight:800;color:var(--green-900);margin-bottom:12px">Enter OTP Code</h4>
+        <p id="fpOtpDesc" style="font-size:13px;line-height:1.6;color:var(--muted)">We sent a 6-digit code to your phone. Enter it below.</p>
+      </div>
+      <div class="otp-boxes" id="fpOtpBoxes">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+        <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+      </div>
+      <input id="fpOtp" type="hidden">
+      <div class="err" id="fpOtpErr" style="text-align:center"></div>
+      <div style="text-align:center;margin-top:16px">
+        <a href="#" id="fpResendOtp" style="color:var(--green-700);font-weight:600;font-size:13px;text-decoration:underline">Resend Code</a>
+      </div>
+      <button type="button" id="fpResetBtn" class="btn-full otp-verify-btn" style="margin-top:18px">Verify Code</button>
+    </form>
+  </div>
+</div>
+
+<!-- New Password Modal -->
+<div class="ovl" id="fpNewPassModal" aria-hidden="true">
+  <div class="dialog w620" role="dialog" aria-modal="true">
+    <div class="m-head">
+      <div><div class="m-step gold">BARANGAY SAN JOSE</div><h3>Set New Password</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form class="auth-body" id="fpNewPassForm" novalidate>
+      <p style="font-size:13px;line-height:1.6;color:var(--muted);margin-bottom:4px">OTP verified! Enter your new password below.</p>
+      <div class="field">
+        <label for="fpNewPass">New password</label>
+        <div class="pw-wrap">
+          <input id="fpNewPass" type="password" placeholder="At least 8 characters" autocomplete="new-password">
+          <button type="button" class="pw-toggle" data-target="fpNewPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="fpConfirmPass">Confirm new password</label>
+        <div class="pw-wrap">
+          <input id="fpConfirmPass" type="password" placeholder="Re-enter your password" autocomplete="new-password">
+          <button type="button" class="pw-toggle" data-target="fpConfirmPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+      </div>
+      <div class="err" id="fpNewPassErr"></div>
+      <button type="submit" class="btn-full" style="margin-top:16px">Update Password</button>
+    </form>
+  </div>
+</div>
+
+<!-- Register modal -->
+<div class="ovl" id="registerModal" aria-hidden="true">
+  <div class="dialog w620" role="dialog" aria-modal="true" aria-labelledby="rgTitle">
+    <div class="m-head">
+      <div><div class="m-step gold">BARANGAY SAN JOSE</div><h3 id="rgTitle">Register as a resident</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form class="auth-body" id="registerForm" novalidate>
+
+      <!-- Step indicator -->
+      <div class="rg-steps" id="rgSteps">
+        <div class="rg-step active" id="rgStep1Ind"><span>1</span> Personal Info</div>
+        <div class="rg-step-line"></div>
+        <div class="rg-step" id="rgStep2Ind"><span>2</span> Verify</div>
+        <div class="rg-step-line"></div>
+        <div class="rg-step" id="rgStep3Ind"><span>3</span> Done</div>
+      </div>
+
+      <!-- STEP 1: Personal Info + Contact -->
+      <div id="rgPage1">
+        <div class="row2">
+          <div class="field"><label for="rgFirst">First name</label><input id="rgFirst" autocomplete="given-name" placeholder="e.g. Juan" maxlength="50"><span class="field-err" id="rgFirstErr"></span></div>
+          <div class="field"><label for="rgLast">Last name</label><input id="rgLast" autocomplete="family-name" placeholder="e.g. Dela Cruz" maxlength="50"><span class="field-err" id="rgLastErr"></span></div>
+        </div>
+        <div class="field"><label for="rgPrecinct">Precinct number</label><input id="rgPrecinct" placeholder="e.g. 1234A" maxlength="20"><span class="field-err" id="rgPrecinctErr"></span></div>
+        <div class="row2">
+          <div class="field"><label for="rgBirth">Birthday</label><input id="rgBirth" type="date"><span class="field-err" id="rgBirthErr"></span></div>
+          <div class="field"><label for="rgSex">Sex</label><select id="rgSex"><option value="">Select</option><option>Female</option><option>Male</option></select><span class="field-err" id="rgSexErr"></span></div>
+        </div>
+        <div class="field"><label for="rgAddress">Complete Barangay San Jose address</label><textarea id="rgAddress" placeholder="e.g. 123 Rizal St., Barangay San Jose, Biñan, Laguna" maxlength="300" style="min-height:70px"></textarea><span class="field-err" id="rgAddressErr"></span></div>
+        <div class="divider"></div>
+
+        <!-- Toggle Email/Phone -->
+        <div class="rg-toggle">
+          <button type="button" class="rg-toggle-btn active" id="rgUseEmail">Use Email</button>
+          <button type="button" class="rg-toggle-btn" id="rgUsePhone">Use Phone Number</button>
+        </div>
+
+        <!-- Email -->
+        <div id="rgEmailSection">
+          <div class="field"><label for="rgEmail">Email address</label><input id="rgEmail" type="email" autocomplete="email" placeholder="e.g. juan@email.com" maxlength="100"><span class="field-err" id="rgEmailErr"></span></div>
+          <div class="row2">
+            <div class="field"><label for="rgPass">Password</label><div class="pw-wrap"><input id="rgPass" type="password" autocomplete="new-password" placeholder="At least 8 characters" maxlength="64"><button type="button" class="pw-toggle" data-target="rgPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><p class="hint">Use at least 8 characters.</p><span class="field-err" id="rgPassErr"></span></div>
+            <div class="field"><label for="rgConfirm">Confirm password</label><div class="pw-wrap"><input id="rgConfirm" type="password" autocomplete="new-password" placeholder="Re-enter password" maxlength="64"><button type="button" class="pw-toggle" data-target="rgConfirm"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span class="field-err" id="rgConfirmErr"></span></div>
+          </div>
+        </div>
+
+        <!-- Phone -->
+        <div id="rgPhoneSection" style="display:none">
+          <div class="field"><label for="rgPhone">Mobile number</label><input id="rgPhone" type="tel" placeholder="09XXXXXXXXX" maxlength="11"><span class="field-err" id="rgPhoneErr"></span></div>
+          <div class="row2">
+            <div class="field"><label for="rgPassPhone">Password</label><div class="pw-wrap"><input id="rgPassPhone" type="password" autocomplete="new-password" placeholder="At least 8 characters" maxlength="64"><button type="button" class="pw-toggle" data-target="rgPassPhone"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><p class="hint">Use at least 8 characters.</p><span class="field-err" id="rgPassPhoneErr"></span></div>
+            <div class="field"><label for="rgConfirmPhone">Confirm password</label><div class="pw-wrap"><input id="rgConfirmPhone" type="password" autocomplete="new-password" placeholder="Re-enter password" maxlength="64"><button type="button" class="pw-toggle" data-target="rgConfirmPhone"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span class="field-err" id="rgConfirmPhoneErr"></span></div>
+          </div>
+        </div>
+
+        <div class="err" id="rgErr"></div>
+        <button type="button" id="rgNextBtn" class="btn-full" style="margin-top:18px">
+          Continue 
+        </button>
+        <p class="alt">Already registered? <a href="#" class="to-signin">Sign In</a></p>
+      </div>
+
+      <!-- STEP 2: OTP Verification (phone only) / Auto-submit (email) -->
+      <div id="rgPage2" style="display:none">
+        <!-- Phone OTP -->
+        <div id="rgOtpPage">
+          <div style="text-align:center;margin-bottom:24px">
+            <h4 style="font-size:20px;font-weight:800;color:var(--green-900);margin-bottom:12px">Enter OTP Code</h4>
+            <p style="font-size:13px;color:var(--muted);line-height:1.6" id="rgOtpDesc">We'll send a 6-digit code to your mobile number.</p>
+          </div>
+          <div class="otp-boxes" id="rgOtpBoxes">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+            <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+          </div>
+          <input id="rgOtp" type="hidden">
+          <div class="err" id="rgOtpErr" style="text-align:center"></div>
+          <div style="text-align:center;margin-top:16px">
+            <a href="#" id="rgResendOtp" style="color:var(--green-700);font-weight:600;font-size:13px;text-decoration:underline">Resend Code</a>
+          </div>
+          <button type="button" id="rgVerifyOtp" class="btn-full otp-verify-btn" style="margin-top:18px">
+            Verify Code
+          </button>
+          <p style="text-align:center;margin-top:12px;font-size:13px">
+            <a href="#" id="rgBackToStep1" style="color:var(--muted)">← Back</a>
+          </p>
+        </div>
+      </div>
+
+      <button class="btn-full" type="submit" style="display:none"></button>
+    </form>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- Custom Confirm Modal -->
+<div class="ovl" id="confirmModal" aria-hidden="true">
+  <div class="dialog" role="dialog" aria-modal="true" style="max-width:420px">
+    <div class="m-head" style="border-bottom:0;padding-bottom:4px">
+      <div><h3 id="confirmTitle" style="font-size:17px">Confirm Action</h3></div>
+      <button class="m-close" id="confirmCancel" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body" style="padding-top:4px">
+      <p id="confirmMsg" style="font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:24px"></p>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button class="m-cancel" id="confirmNo">Cancel</button>
+        <button class="m-next" id="confirmYes">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- My Requests Modal -->
+<div class="ovl" id="myRequestsModal" aria-hidden="true">
+  <div class="dialog w660" role="dialog" aria-modal="true">
+    <div class="m-head">
+      <div><div class="m-step gold">MY REQUESTS</div><h3>My Requests</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body" id="myRequestsList"></div>
+  </div>
+</div>
+
+<!-- My Profile Modal -->
+<div class="ovl" id="myProfileModal" aria-hidden="true">
+  <div class="dialog w620" role="dialog" aria-modal="true">
+    <div class="m-head">
+      <div><div class="m-step gold">MY PROFILE</div><h3>My Profile</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body">
+      <form id="profileForm" novalidate>
+        <div style="text-align:center;margin-bottom:20px">
+          <div id="pfPhotoPreview"></div>
+          <input type="file" id="pfPhotoInput" accept="image/*" style="display:none">
+          <button type="button" id="pfUploadBtn" style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:999px;background:var(--green-100);color:var(--green-800);font-size:13px;font-weight:600;border:1px solid var(--line);cursor:pointer">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Change photo
+          </button>
+        </div>
+        <div class="row2">
+          <div class="field"><label>First name</label><input id="pfFirst"></div>
+          <div class="field"><label>Last name</label><input id="pfLast"></div>
+        </div>
+        <div class="field"><label>Precinct number</label><input id="pfPrecinct"></div>
+        <div class="row2">
+          <div class="field"><label>Birthday</label><input id="pfBirth" type="date"></div>
+          <div class="field"><label>Sex</label>
+            <select id="pfSex">
+              <option value="">Select</option>
+              <option>Female</option>
+              <option>Male</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Complete Barangay San Jose address</label><textarea id="pfAddress"></textarea></div>
+        <div class="field"><label>Email address / Phone number</label><input id="pfEmail" type="text" readonly style="opacity:.6;cursor:not-allowed"></div>
+        <div class="err" id="pfErr"></div>
+        <div class="ok-msg" id="pfMsg"></div>
+        <button class="btn-full" type="submit" style="margin-top:18px">
+          <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v14a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+          Save Changes
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Notifications Modal -->
+<div class="ovl" id="notificationsModal" aria-hidden="true">
+  <div class="dialog w620" role="dialog" aria-modal="true">
+    <div class="m-head">
+      <div><div class="m-step gold">NOTIFICATIONS</div><h3>Notifications</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div style="display:flex;justify-content:flex-end;padding:10px 24px 0">
+      <button type="button" id="clearNotifsBtn" class="m-cancel" style="padding:6px 14px;font-size:12px">Clear all</button>
+    </div>
+    <div class="auth-body" id="notificationsList">
+      <p style="text-align:center;padding:30px;color:var(--muted)">Loading notifications…</p>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script type="module" src="/Resident/script.js?v=56"></script>
+</body>
+</html>
+
+
+
+
+

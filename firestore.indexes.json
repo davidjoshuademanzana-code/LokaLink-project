@@ -1,0 +1,14 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "masterlist",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "firstName", "order": "ASCENDING" },
+        { "fieldPath": "lastName", "order": "ASCENDING" },
+        { "fieldPath": "precinct", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

@@ -1,0 +1,29 @@
+{
+  "name": "lokalink-project",
+  "version": "1.0.0",
+  "description": "",
+  "main": "emailjs.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js",
+    "deploy:staging": "firebase.cmd hosting:channel:deploy staging --expires 30d",
+    "deploy:production": "firebase.cmd deploy --only hosting,functions"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davidjoshuademanzana-code/LokaLink-project.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/davidjoshuademanzana-code/LokaLink-project/issues"
+  },
+  "homepage": "https://github.com/davidjoshuademanzana-code/LokaLink-project#readme",
+  "dependencies": {
+    "firebase-admin": "^12.0.0",
+    "express": "^4.18.2",
+    "cors": "^2.8.5"
+  }
+}

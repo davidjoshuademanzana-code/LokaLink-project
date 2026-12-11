@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>LokaLink Admin – Barangay San Jose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="/logo.png">
+<link rel="stylesheet" href="/Admin/admin.css?v=8">
+</head>
+<body class="ad-body">
+
+<!-- Admin sign in -->
+<section class="ad-login" id="adLogin">
+  <div class="ad-login-card">
+    <div class="brand">
+      <div class="brand-icon"><img src="/binan_logo.jpg" alt="Binan Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></div>
+      <div class="brand-icon"><img src="/logo.png" alt="Barangay San Jose Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></div>
+      <div>
+        <div class="brand-name">Loka<span>Link</span></div>
+        <div class="brand-sub">BARANGAY SAN JOSE</div>
+      </div>
+    </div>
+    <span class="ad-badge">STAFF ACCESS ONLY</span>
+    <h1>Administration Portal</h1>
+    <p class="lead">Sign in with your barangay staff account to manage resident requests.</p>
+    <form id="adLoginForm" novalidate>
+      <div class="field"><label for="adEmail">Email address</label><input id="adEmail" type="email" autocomplete="username"></div>
+      <div class="field"><label for="adPass">Password</label><div class="pw-wrap"><input id="adPass" type="password" autocomplete="current-password"><button type="button" class="pw-toggle" data-target="adPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+      <div class="err" id="adErr" style="background:#fde8e8;border:1px solid #f5c6c6;border-radius:8px;padding:10px 12px;font-size:12px;font-weight:600;display:none;margin-top:8px"></div>
+      <button class="btn-full" type="submit" style="margin-top:18px">Sign In </button>
+    </form>
+  </div>
+</section>
+
+<!-- Admin app -->
+<div class="ad-app" id="adApp" hidden>
+  <header class="ad-header">
+    <div class="ad-header-in">
+      <div class="brand">
+        <div class="brand-icon"><img src="/binan_logo.jpg" alt="Binan Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></div>
+        <div class="brand-icon"><img src="/logo.png" alt="Barangay San Jose Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></div>
+        <div>
+          <div class="brand-name">Loka<span>Link</span></div>
+          <div class="brand-sub">ADMIN PORTAL</div>
+        </div>
+      </div>
+      <nav class="ad-nav">
+        <button class="on" data-view="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</button>
+        <button data-view="requests"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Requests</button>
+        <button data-view="residents"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-3.6 3.1-6 7-6s7 2.4 7 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2.4.8 4 2.6 4 6"/></svg>Residents</button>
+      </nav>
+      <div class="ad-user">
+        <div class="ad-notif" id="adNotif">
+          <button class="ad-notif-btn" id="adNotifBtn" type="button">
+            <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="ad-notif-badge" id="adNotifBadge" hidden></span>
+          </button>
+          <div class="ad-notif-drop" id="adNotifDrop" hidden>
+            <div class="ad-notif-head">Pending Requests</div>
+            <div id="adNotifList"></div>
+          </div>
+        </div>
+        <div class="ad-user-meta"><b>Barangay Admin</b><small id="adUserEmail">admin@sanjose.gov.ph</small></div>
+        <span class="avatar">AD</span>
+        <button class="ad-logout" type="button"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>Log out</span></button>
+      </div>
+    </div>
+  </header>
+
+  <section class="ad-hero"><div class="ad-hero-in">
+    <div class="ad-top">
+      <div><div class="ad-eyebrow">ADMIN PORTAL</div><h1 id="adTitle">Dashboard</h1><p id="adSub">Overview of resident requests and activity.</p></div>
+      <span class="ad-date" id="adDate"></span>
+    </div>
+  </div></section>
+
+  <main class="ad-main">
+    <!-- Dashboard -->
+    <section class="ad-view on" id="view-dashboard">
+      <div class="ad-banner" id="adBanner"></div>
+      <div class="ad-stats" id="adStats"></div>
+      <div class="ad-grid">
+        <div class="ad-panel">
+          <div class="ph"><h2>Recent requests</h2><button class="ad-btn ghost" data-goto="requests">View all</button></div>
+          <div class="ad-wrap"><table class="ad-table"><thead><tr><th>Reference</th><th>Resident</th><th>Service</th><th>Status</th></tr></thead><tbody id="adRecent"></tbody></table></div>
+        </div>
+        <div class="ad-panel">
+          <div class="ph"><h2>Requests by service</h2><button class="ad-btn ghost" id="adGenerateReport">Generate PDF Report</button></div>
+          <div class="ad-bars" id="adBars"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Requests -->
+    <section class="ad-view" id="view-requests">
+      <div class="ad-panel">
+        <div class="ph">
+          <h2>All requests</h2>
+          <div class="ad-tools">
+            <input id="rqSearch" type="search" placeholder="Search name or reference">
+            <select id="rqStatus">
+              <option value="">All statuses</option>
+            </select>
+            <button type="button" id="rqActiveOnly" class="ad-active-btn">Active Only</button>
+          </div>
+        </div>
+        <!-- Status count badges -->
+        <div class="ad-status-counts" id="adStatusCounts"></div>
+        <div class="ad-wrap"><table class="ad-table"><thead><tr><th>Reference</th><th>Resident</th><th>Service</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody id="adRequests"></tbody></table></div>
+        <!-- Pagination -->
+        <div class="ad-pagination" id="adPagination"></div>
+      </div>
+    </section>
+
+    <!-- Residents -->
+    <section class="ad-view" id="view-residents">
+      <div class="ad-panel">
+        <div class="ph">
+          <h2>Registered residents</h2>
+          <div class="ad-tools"><input id="rsSearch" type="search" placeholder="Search name, precinct, email or phone"></div>
+        </div>
+        <div class="ad-wrap"><table class="ad-table"><thead><tr><th>Name</th><th>Precinct</th><th>Address</th><th>Email/Phone Number</th><th>Status</th><th></th></tr></thead><tbody id="adResidents"></tbody></table></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ad-footer">
+    <div><span>© 2026 LokaLink · Barangay San Jose Admin Portal</span></div>
+  </footer>
+</div>
+
+<!-- Request details -->
+<div class="ovl" id="adModal" aria-hidden="true">
+  <div class="dialog" style="max-width:760px" role="dialog" aria-modal="true" aria-labelledby="adMTitle">
+    <div class="m-head">
+      <div><div class="m-step gold" id="adMRef"></div><h3 id="adMTitle"></h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body" id="adMBody"></div>
+  </div>
+</div>
+
+<div class="ovl" id="adEditResidentModal" aria-hidden="true">
+  <div class="dialog w620" role="dialog" aria-modal="true">
+    <div class="m-head">
+      <div><div class="m-step gold">EDIT RESIDENT</div><h3>Edit Resident Profile</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body">
+      <form id="adEditResidentForm" novalidate>
+        <input type="hidden" id="adEditResidentId">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="field"><label>First name</label><input id="adEditFirst"></div>
+          <div class="field"><label>Last name</label><input id="adEditLast"></div>
+        </div>
+        <div class="field"><label>Precinct number</label><input id="adEditPrecinct"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="field"><label>Birthday</label><input id="adEditBirth" type="date"></div>
+          <div class="field"><label>Sex</label>
+            <select id="adEditSex">
+              <option value="">Select</option>
+              <option>Female</option>
+              <option>Male</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Complete address</label><textarea id="adEditAddress" style="width:100%;height:80px;padding:13px 15px;border:1px solid var(--line);border-radius:14px;background:var(--bg);font:600 13.5px Inter,sans-serif;color:var(--green-900);outline:none;resize:none"></textarea></div>
+        <div class="err" id="adEditErr"></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px">
+          <button type="button" class="ad-btn ghost ovl-close">Cancel</button>
+          <button type="submit" class="ad-btn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Disapproval Reason Modal -->
+<div class="ovl" id="disapproveModal" aria-hidden="true">
+  <div class="dialog" role="dialog" aria-modal="true" style="max-width:460px">
+    <div class="m-head">
+      <div><div class="m-step gold">DISAPPROVE REQUEST</div><h3>Reason for Disapproval</h3></div>
+      <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body">
+      <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Please provide a reason for disapproving this request. This will be shown to the resident.</p>
+      <div class="field">
+        <label for="disapproveReason">Reason <span style="color:#b42318">*</span></label>
+        <textarea id="disapproveReason" placeholder="e.g. Incomplete requirements, incorrect information..." style="width:100%;min-height:100px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;font:500 13px Inter,sans-serif;color:var(--green-900);outline:none;resize:vertical;background:var(--bg)" maxlength="300"></textarea>
+        <div class="err" id="disapproveReasonErr" style="display:none;margin-top:6px"></div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">
+        <button class="ad-btn ghost ovl-close">Cancel</button>
+        <button class="ad-btn danger" id="disapproveConfirmBtn">Disapprove</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="/Admin/logo-data.js"></script>
+
+<!-- Custom Confirm Modal -->
+<div class="ovl" id="confirmModal" aria-hidden="true">
+  <div class="dialog" role="dialog" aria-modal="true" style="max-width:420px">
+    <div class="m-head" style="border-bottom:0;padding-bottom:4px">
+      <div><h3 id="confirmTitle" style="font-size:17px">Confirm Action</h3></div>
+      <button class="m-close ovl-close" id="confirmCancel" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="auth-body" style="padding-top:4px">
+      <p id="confirmMsg" style="font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:24px"></p>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button class="ad-btn ghost" id="confirmNo">Cancel</button>
+        <button class="ad-btn" id="confirmYes">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/Admin/admin.js?v=25"></script>
+</body>
+</html>

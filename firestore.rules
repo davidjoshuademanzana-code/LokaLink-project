@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Users collection
+    match /users/{userId} {
+      // Read: owner, admin, or list queries (for duplicate checks)
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if true;
+
+      // Create: allow during registration (unauthenticated) or authenticated users
+      allow create: if true;
+
+      // Update: owner or admin
+      allow update: if isOwner(userId) || isAdmin();
+
+      // Delete: admin only
+      allow delete: if isAdmin();
+    }
+
+    match /phoneToEmail/{phone} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /requests/{docId} {
+      allow read: if request.auth != null &&
+        (resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if request.auth != null;
+      allow create: if request.auth != null &&
+        request.resource.data.uid == request.auth.uid;
+      allow update: if request.auth != null &&
+        (resource.data.uid == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /tracking/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    match /masterlist/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /notifications/{docId} {
+      allow read, list: if request.auth != null &&
+        (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if request.auth != null &&
+        (request.resource.data.userId == request.auth.uid || isAdmin());
+      allow update, delete: if request.auth != null &&
+        (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    match /emailOtps/{email} {
+      allow read, write: if true;
+    }
+
+    match /emailVerifications/{userId} {
+      allow read, write: if true;
+    }
+
+    match /announcements/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
