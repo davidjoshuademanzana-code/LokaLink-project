@@ -203,12 +203,8 @@ $(function () {
         auth.currentUser.reload().then(function () { return auth.currentUser.getIdToken(true); }).then(function () {
           if (auth.currentUser.emailVerified) openModal(i);
           else {
-            // Show red inline message in sign-in modal
-            openOvl('#signinModal');
-            $('#siErr').html(
-              '<span style="color:#b42318;font-weight:700;">Email not verified.</span> ' +
-              'Please check your inbox and click the verification link we sent to <b>' + auth.currentUser.email + '</b>.'
-            ).css('color','#b42318');
+            // Show toast notification for unverified email
+            toast('Email not verified. Please check your inbox and click the verification link we sent to ' + auth.currentUser.email, 'warning');
           }
         }).catch(function (e) { console.error(e); toast('Could not check your email verification. Try again.', 'error'); });
         return;
