@@ -2793,7 +2793,7 @@ $(function () {
       $('#fpOtpDesc').text('We sent a 6-digit code to ' + email + '. Enter it below.');
       $('#fpOtp').val('');
       $('#fpOtpBoxes .otp-box').val('').removeClass('filled error');
-      setTimeout(function(){ #fpOtpBoxes .otp-box.first().focus(); }, 100);
+      setTimeout(function(){ $('#fpOtpBoxes .otp-box').first().focus(); }, 100);
 
       toast('OTP sent to ' + email, 'success');
     } catch (error) {
@@ -3304,6 +3304,7 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
 
 
 
