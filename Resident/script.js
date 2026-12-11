@@ -837,13 +837,16 @@ $(function () {
     if (!f.first) { fieldErr('rgFirstErr','First name is required.'); errors = true; }
     else if (f.first.length < 2) { fieldErr('rgFirstErr','At least 2 characters.'); errors = true; }
     else if (!nameRegex.test(f.first)) { fieldErr('rgFirstErr','Letters only, no numbers or symbols.'); errors = true; }
+    else if (f.first.length > 50) { fieldErr('rgFirstErr','First name too long (max 50 characters).'); errors = true; }
 
     if (!f.last) { fieldErr('rgLastErr','Last name is required.'); errors = true; }
     else if (f.last.length < 2) { fieldErr('rgLastErr','At least 2 characters.'); errors = true; }
     else if (!nameRegex.test(f.last)) { fieldErr('rgLastErr','Letters only, no numbers or symbols.'); errors = true; }
+    else if (f.last.length > 50) { fieldErr('rgLastErr','Last name too long (max 50 characters).'); errors = true; }
 
     if (!f.precinct) { fieldErr('rgPrecinctErr','Precinct number is required.'); errors = true; }
     else if (!precinctRegex.test(f.precinct)) { fieldErr('rgPrecinctErr','Alphanumeric characters only.'); errors = true; }
+    else if (f.precinct.length > 20) { fieldErr('rgPrecinctErr','Precinct number too long (max 20 characters).'); errors = true; }
 
     if (!f.birth) { fieldErr('rgBirthErr','Birthday is required.'); errors = true; }
     else {
@@ -871,6 +874,7 @@ $(function () {
     if (usePhone) {
       if (!f.phone) { fieldErr('rgPhoneErr','Mobile number is required.'); errors = true; }
       else if (!/^09\d{9}$/.test(f.phone)) { fieldErr('rgPhoneErr','Enter a valid number (09XXXXXXXXX).'); errors = true; }
+      else if (f.phone.length > 11) { fieldErr('rgPhoneErr','Phone number too long (max 11 characters).'); errors = true; }
       if (!f.pass) { fieldErr('rgPassPhoneErr','Password is required.'); errors = true; }
       else if (f.pass.length < 8) { fieldErr('rgPassPhoneErr','At least 8 characters required.'); errors = true; }
       else if (f.pass.length > 64) { fieldErr('rgPassPhoneErr','Password too long.'); errors = true; }
@@ -2921,6 +2925,8 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
+
 
 
 
