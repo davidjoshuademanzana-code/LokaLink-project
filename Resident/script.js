@@ -2729,11 +2729,30 @@ $(function () {
 
     var $btn = $(this).prop('disabled', true).text('Sending...');
     try {
-      // Check if email exists in Firebase
-      var methods = await fetchSignInMethodsForEmail(auth, email);
-      if (!methods || methods.length === 0) {
-        throw new Error('This email is not registered.');
+      // Check if email exists in Firestore (search by loginEmail or email field)
+      var usersSnap = await getDocs(query(
+        collection(db, 'users'),
+        where('loginEmail', '==', email)
+      ));
+      
+      var userDoc = null;
+      if (usersSnap.empty) {
+        // Also try searching by email field (for phone users)
+        var usersSnap2 = await getDocs(query(
+          collection(db, 'users'),
+          where('email', '==', email)
+        ));
+        if (usersSnap2.empty) {
+          throw new Error('This email is not registered.');
+        }
+        userDoc = usersSnap2.docs[0];
+      } else {
+        userDoc = usersSnap.docs[0];
       }
+      
+      // Store user info for backend
+      window.fpResetUid = userDoc.id;
+      window.fpResetEmail = email;
 
       // Send Firebase password reset email
       await sendPasswordResetEmail(auth, email);
@@ -3257,6 +3276,8 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
+
 
 
 
