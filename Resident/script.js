@@ -2715,6 +2715,50 @@ $(function () {
     }, 1000);
   }
 
+  // Send password reset link via email
+  $('#fpSendCode').off('click').on('click', async function () {
+    var email = $.trim($('#fpEmail').val());
+    $('#fpErr').text('');
+    $('#fpEmail').removeClass('error');
+
+    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+      $('#fpErr').text('Enter a valid email address.').attr('style', 'color: #b42318 !important;');
+      $('#fpEmail').addClass('error');
+      return;
+    }
+
+    var $btn = $(this).prop('disabled', true).text('Sending...');
+    try {
+      // Check if email exists in Firebase
+      var methods = await fetchSignInMethodsForEmail(auth, email);
+      if (!methods || methods.length === 0) {
+        throw new Error('This email is not registered.');
+      }
+
+      // Send Firebase password reset email
+      await sendPasswordResetEmail(auth, email);
+      
+      // Show success message
+      $('#fpErr').text('').removeAttr('style');
+      $('#fpMsg').text('Password reset link sent to ' + email + '. Check your email and click the link to reset your password.').addClass('show').attr('style', 'color: #2d5016 !important;');
+      
+      // Store email for reference
+      fpResetEmail = email;
+      
+      // Clear form
+      $('#fpEmail').val('');
+      
+      toast('Reset link sent to ' + email, 'success');
+    } catch (error) {
+      console.error('Password reset email error:', error);
+      var msg = error.message || 'Failed to send reset email.';
+      if (error.code === 'auth/user-not-found') msg = 'This email is not registered.';
+      $('#fpErr').text(msg).attr('style', 'color: #b42318 !important;');
+    } finally {
+      $btn.prop('disabled', false).text('Send reset link');
+    }
+  });
+
   // Send OTP for password reset via phone
   $('#fpSendOtp').off('click').on('click', async function () {
     console.log('=== Send OTP Clicked ===');
@@ -3213,6 +3257,7 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
 
 
 
