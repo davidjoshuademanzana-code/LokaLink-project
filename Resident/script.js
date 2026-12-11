@@ -2754,20 +2754,48 @@ $(function () {
       window.fpResetUid = userDoc.id;
       window.fpResetEmail = email;
 
-      // Send Firebase password reset email
-      await sendPasswordResetEmail(auth, email);
-      
-      // Show success message
-      $('#fpErr').text('').removeAttr('style');
-      $('#fpMsg').text('Password reset link sent to ' + email + '. Check your email and click the link to reset your password.').addClass('show').attr('style', 'color: #2d5016 !important;');
-      
-      // Store email for reference
+      // Generate OTP for email users
+      var generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+      console.log('Generated OTP for email:', generatedOtp);
+
+      // Store OTP with email as key
+      fpOtpStore[email] = {
+        otp: generatedOtp,
+        expires: Date.now() + 10 * 60 * 1000
+      };
       fpResetEmail = email;
-      
-      // Clear form
-      $('#fpEmail').val('');
-      
-      toast('Reset link sent to ' + email, 'success');
+
+      // Send OTP via backend API
+      try {
+        var emailRes = await fetch('https://lokalink-sms-api.vercel.app/api/send-otp-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email, otp: generatedOtp })
+        });
+        if (!emailRes.ok) {
+          var emailErr = await emailRes.json();
+          console.warn('Backend OTP email failed:', emailErr);
+        }
+      } catch(emailError) {
+        console.warn('OTP email failed:', emailError);
+      }
+
+      // Initialize OTP state
+      saveFpOtpState(email, {
+        attempts: 0,
+        resendCount: 0,
+        resendUnlockAt: Date.now() + OTP_RESEND_COOLDOWN * 1000
+      });
+
+      // Show OTP modal
+      closeOvl();
+      openOvl('#fpOtpModal');
+      $('#fpOtpDesc').text('We sent a 6-digit code to ' + email + '. Enter it below.');
+      $('#fpOtp').val('');
+      $('#fpOtpBoxes .otp-box').val('').removeClass('filled error');
+      setTimeout(function(){ #fpOtpBoxes .otp-box.first().focus(); }, 100);
+
+      toast('OTP sent to ' + email, 'success');
     } catch (error) {
       console.error('Password reset email error:', error);
       var msg = error.message || 'Failed to send reset email.';
@@ -3276,6 +3304,8 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
+
 
 
 
