@@ -2942,6 +2942,10 @@ $(function () {
       console.log('Stored phone:', fpResetPhone);
       console.log('OTP Store:', fpOtpStore);
 
+      // Determine which identifier is being used (email or phone)
+      var fpResetIdentifier = window.fpResetEmail || fpResetPhone;
+      var isEmailReset = !!window.fpResetEmail;
+
       if (!otp || otp.length !== 6 || !/^\d{6}$/.test(otp)) {
         $('#fpOtpErr').text('Enter the 6-digit OTP code (numbers only).').attr('style', 'color: #b42318 !important;');
         $('#fpOtpBoxes .otp-box').addClass('error');
@@ -2949,7 +2953,7 @@ $(function () {
       }
 
       // Check lockout
-      var fpState = getFpOtpState(fpResetPhone) || {};
+      var fpState = getFpOtpState(fpResetIdentifier) || {};
       if (fpState.lockedUntil && Date.now() < fpState.lockedUntil) {
         var mins = Math.ceil((fpState.lockedUntil - Date.now()) / 60000);
         $('#fpOtpErr').text('Too many incorrect attempts. Please try again in ' + mins + ' minute(s).').attr('style', 'color: #b42318 !important;');
@@ -2962,26 +2966,25 @@ $(function () {
       $btn.prop('disabled', true).text('Verifying OTP...');
 
       try {
-        var isEmailReset = fpResetPhone && fpResetPhone.includes('@');
         if (isEmailReset) {
           // Verify via Vercel for email users
           var res = await fetch('https://lokalink-sms-api.vercel.app/api/verify-otp-email', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: fpResetPhone, otp: otp })
+            body: JSON.stringify({ email: window.fpResetEmail, otp: otp })
           });
           var data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Invalid OTP');
         } else {
           // Verify locally for phone users
-          var stored = fpOtpStore[fpResetPhone];
+          var stored = fpOtpStore[fpResetIdentifier];
           if (!stored) throw new Error('No OTP found. Please request a new one.');
           if (Date.now() > stored.expires) throw new Error('OTP has expired. Please request a new one.');
           if (otp !== stored.otp) throw new Error('Invalid OTP. Try again.');
         }
 
         // OTP verified - open new password modal
-        clearFpOtpState(fpResetPhone);
+        clearFpOtpState(fpResetIdentifier);
         openOvl('#fpNewPassModal');
         document.getElementById('fpNewPass').removeAttribute('readonly');
         document.getElementById('fpNewPass').focus();
@@ -2990,18 +2993,18 @@ $(function () {
       } catch (error) {
         console.error('OTP verification error:', error);
         // Track failed attempts for phone OTP
-        if (!fpResetPhone.includes('@')) {
-          var fpState = getFpOtpState(fpResetPhone) || { attempts: 0 };
+        if (!isEmailReset) {
+          var fpState = getFpOtpState(fpResetIdentifier) || { attempts: 0 };
           fpState.attempts = (fpState.attempts || 0) + 1;
           var attemptsLeft = OTP_MAX_ATTEMPTS - fpState.attempts;
           if (fpState.attempts >= OTP_MAX_ATTEMPTS) {
             fpState.lockedUntil = Date.now() + OTP_LOCKOUT_MS;
-            saveFpOtpState(fpResetPhone, fpState);
+            saveFpOtpState(fpResetIdentifier, fpState);
             $('#fpOtpErr').text('Too many incorrect attempts. OTP verification is locked for 15 minutes.').attr('style', 'color: #b42318 !important;');
             $('#fpResetBtn').prop('disabled', true);
             $('#fpOtp').prop('disabled', true).addClass('error');
           } else {
-            saveFpOtpState(fpResetPhone, fpState);
+            saveFpOtpState(fpResetIdentifier, fpState);
             $('#fpOtpErr').text((error.message || 'Invalid OTP.') + ' ' + attemptsLeft + ' attempt(s) remaining.').attr('style', 'color: #b42318 !important;');
             if (error.message && (error.message.includes('Invalid OTP') || error.message.includes('expired'))) {
               $('#fpOtp').addClass('error');
@@ -3033,22 +3036,24 @@ $(function () {
       }
 
       var $btn = $(this).find('[type="submit"]').prop('disabled', true).text('Updating...');
-      var isEmailReset2 = fpResetPhone && fpResetPhone.includes('@');
+      var fpResetIdentifier2 = window.fpResetEmail || fpResetPhone;
+      var isEmailReset2 = !!window.fpResetEmail;
       try {
         var res = await fetch('https://lokalink-sms-api.vercel.app/api/reset-password', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: isEmailReset2
-            ? JSON.stringify({ email: fpResetPhone, newPassword: newPass })
+            ? JSON.stringify({ email: window.fpResetEmail, newPassword: newPass })
             : JSON.stringify({ phone: fpResetPhone, newPassword: newPass })
         });
         var data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to update password');
-        delete fpOtpStore[fpResetPhone];
+        delete fpOtpStore[fpResetIdentifier3];
         fpResetPhone = '';
         fpResetEmail = '';
-        closeOvl();
-        toast('Password updated! Please sign in with your new password.', 'success');
+        window.fpResetEmail = '';
+      closeOvl();
+      toast('Password updated! Please sign in with your new password.', 'success');
       } catch (error) {
         console.error('Password update error:', error);
         $('#fpNewPassErr').text(error.message || 'Failed to update password.');
@@ -3074,20 +3079,22 @@ $(function () {
     }
 
     var $btn = $(this).find('[type="submit"]').prop('disabled', true).text('Updating...');
-    var isEmailReset3 = fpResetPhone && fpResetPhone.includes('@');
+    var fpResetIdentifier3 = window.fpResetEmail || fpResetPhone;
+    var isEmailReset3 = !!window.fpResetEmail;
     try {
       var res = await fetch('https://lokalink-sms-api.vercel.app/api/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: isEmailReset3
-          ? JSON.stringify({ email: fpResetPhone, newPassword: newPass })
+          ? JSON.stringify({ email: window.fpResetEmail, newPassword: newPass })
           : JSON.stringify({ phone: fpResetPhone, newPassword: newPass })
       });
       var data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update password');
-      delete fpOtpStore[fpResetPhone];
+      delete fpOtpStore[fpResetIdentifier3];
         fpResetPhone = '';
         fpResetEmail = '';
+        window.fpResetEmail = '';
       closeOvl();
       toast('Password updated! Please sign in with your new password.', 'success');
     } catch (error) {
@@ -3104,9 +3111,10 @@ $(function () {
 
   // Resend OTP for password reset
   $('#fpResendOtp').off('click').on('click', async function () {
-    if (!fpResetPhone) return;
+    var fpResetIdentifier = window.fpResetEmail || fpResetPhone;
+    if (!fpResetIdentifier) return;
 
-    var fpState = getFpOtpState(fpResetPhone) || {};
+    var fpState = getFpOtpState(fpResetIdentifier) || {};
 
     // Check lockout
     if (fpState.lockedUntil && Date.now() < fpState.lockedUntil) {
@@ -3151,21 +3159,21 @@ $(function () {
           body: JSON.stringify({ recipients: [phoneToSend], message: 'Your LokaLink password reset code is: ' + generatedOtp + '. Valid for 10 minutes.', deviceId: TEXTBEE_DEVICE_ID })
         });
         if (!res.ok) { var err = await res.json(); throw new Error(err.message || 'Failed to resend OTP'); }
-        fpOtpStore[fpResetPhone] = { otp: generatedOtp, expires: Date.now() + 10 * 60 * 1000 };
+        fpOtpStore[fpResetIdentifier] = { otp: generatedOtp, expires: Date.now() + 10 * 60 * 1000 };
       }
 
       // Update state
       fpState.resendCount = (fpState.resendCount || 0) + 1;
       fpState.attempts = 0;
-      saveFpOtpState(fpResetPhone, fpState);
-      startFpResendCooldown(fpResetPhone);
+      saveFpOtpState(fpResetIdentifier, fpState);
+      startFpResendCooldown(fpResetIdentifier);
 
       $('#fpOtp').val('').prop('disabled', false).focus();
       $('#fpOtpBoxes .otp-box').val('').removeClass('filled error');
       $('#fpOtpBoxes .otp-box').first().focus();
       $('#fpResetBtn').prop('disabled', false).text('Verify OTP');
       $('#fpOtpErr').text('').removeAttr('style');
-      toast('OTP resent to ' + fpResetPhone);
+      toast('OTP resent to ' + fpResetIdentifier);
     } catch (error) {
       console.error('Resend error:', error);
       $('#fpOtpErr').text(error.message || 'Failed to resend OTP.').attr('style', 'color: #b42318 !important;');
@@ -3304,6 +3312,12 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
+
+
+
+
+
 
 
 
