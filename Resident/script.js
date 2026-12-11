@@ -653,6 +653,95 @@ $(function () {
     if ($(this).val()) fieldErr('siPassErr','');
   });
 
+
+  // Forgot password email validation (real-time)
+  $(document).on('input', '#fpEmail', function() {
+    var v = $.trim($(this).val());
+    if (!v) fieldErr('fpEmailErr', 'Email is required.');
+    else if (!/^\S+@\S+\.\S+$/.test(v)) fieldErr('fpEmailErr', 'Enter a valid email address.');
+    else fieldErr('fpEmailErr', '');
+  });
+
+  // Forgot password phone validation (real-time)
+  $(document).on('input', '#fpPhone', function() {
+    var v = $.trim($(this).val());
+    if (!v) fieldErr('fpPhoneErr', 'Mobile number is required.');
+    else if (!/^09\d{9}$/.test(v)) fieldErr('fpPhoneErr', 'Enter a valid number (09XXXXXXXXX).');
+    else fieldErr('fpPhoneErr', '');
+  });
+
+  // Password reset - new password validation (real-time)
+  $(document).on('input', '#fpNewPass', function() {
+    var v = $(this).val();
+    if (!v) fieldErr('fpNewPassErr', 'Password is required.');
+    else if (v.length < 8) fieldErr('fpNewPassErr', 'At least 8 characters required.');
+    else fieldErr('fpNewPassErr', '');
+    // Also recheck confirm
+    var c = $('#fpConfirmPass').val();
+    if (c) fieldErr('fpConfirmPassErr', c !== v ? 'Passwords do not match.' : '');
+  });
+
+  // Password reset - confirm password validation (real-time)
+  $(document).on('input', '#fpConfirmPass', function() {
+    fieldErr('fpConfirmPassErr', $(this).val() !== $('#fpNewPass').val() ? 'Passwords do not match.' : '');
+  });
+
+  // Profile edit - first name validation (real-time)
+  $(document).on('input change', '#pfFirst', function() {
+    var v = $.trim($(this).val());
+    var nameRegex = /^[a-zA-Z\u00C0-\u00FF\u0100-\u017F\s\-'\.]*$/;
+    if (!v) fieldErr('pfFirstErr', 'First name is required.');
+    else if (v.length < 2) fieldErr('pfFirstErr', 'At least 2 characters.');
+    else if (!nameRegex.test(v)) fieldErr('pfFirstErr', 'Letters only, no numbers or symbols.');
+    else fieldErr('pfFirstErr', '');
+  });
+
+  // Profile edit - last name validation (real-time)
+  $(document).on('input change', '#pfLast', function() {
+    var v = $.trim($(this).val());
+    var nameRegex = /^[a-zA-Z\u00C0-\u00FF\u0100-\u017F\s\-'\.]*$/;
+    if (!v) fieldErr('pfLastErr', 'Last name is required.');
+    else if (v.length < 2) fieldErr('pfLastErr', 'At least 2 characters.');
+    else if (!nameRegex.test(v)) fieldErr('pfLastErr', 'Letters only, no numbers or symbols.');
+    else fieldErr('pfLastErr', '');
+  });
+
+  // Profile edit - precinct validation (real-time)
+  $(document).on('blur', '#pfPrecinct', function() {
+    var v = $.trim($(this).val());
+    if (!v) fieldErr('pfPrecinctErr', 'Precinct number is required.');
+    else if (!/^[a-zA-Z0-9\-\s]+$/.test(v)) fieldErr('pfPrecinctErr', 'Alphanumeric characters only.');
+    else fieldErr('pfPrecinctErr', '');
+  });
+
+  // Profile edit - birthday validation (real-time)
+  $(document).on('change', '#pfBirth', function() {
+    var v = $(this).val();
+    if (!v) { fieldErr('pfBirthErr', 'Birthday is required.'); return; }
+    var age = new Date().getFullYear() - new Date(v).getFullYear();
+    var m = new Date().getMonth() - new Date(v).getMonth();
+    if (m < 0 || (m === 0 && new Date().getDate() < new Date(v).getDate())) age--;
+    if (age < 18) fieldErr('pfBirthErr', 'Must be at least 18 years old.');
+    else if (age > 120) fieldErr('pfBirthErr', 'Enter a valid birthday.');
+    else fieldErr('pfBirthErr', '');
+  });
+
+  // Profile edit - sex validation (real-time)
+  $(document).on('change', '#pfSex', function() {
+    fieldErr('pfSexErr', !$(this).val() ? 'Please select your sex.' : '');
+  });
+
+  // Profile edit - address validation (real-time)
+  $(document).on('input blur', '#pfAddress', function() {
+    var v = $.trim($(this).val());
+    var addr = v.toLowerCase();
+    if (!v) fieldErr('pfAddressErr', 'Address is required.');
+    else if (v.length < 10) fieldErr('pfAddressErr', 'Please enter a more complete address.');
+    else if (!addr.includes('san jose') && !addr.includes('binan') && !addr.includes('bi\u00f1an'))
+      fieldErr('pfAddressErr', 'Address must be within Barangay San Jose, Bi\u00f1an.');
+    else fieldErr('pfAddressErr', '');
+  });
+
   const TEXTBEE_API_KEY = 'txb_qZcDmVE21zOSF3pfjIDfPe35gLcOm2FA';
   const TEXTBEE_DEVICE_ID = '6b0909a7db872db1aeda47ac';
   const otpStore = {};
@@ -2925,6 +3014,7 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
 
 
 

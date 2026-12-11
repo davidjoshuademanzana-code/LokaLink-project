@@ -94,7 +94,7 @@
 <!-- Footer -->
 <footer class="footer">
   <div class="container">
-    <span>(c) 2026 LokaLink - Barangay San Jose E-Services - Contact: 0999999999</span>
+    <span> 2026 LokaLink - Barangay San Jose E-Services |  Contact: 0999999999</span>
   </div>
 </footer>
 
@@ -192,6 +192,8 @@
             <input id="fpEmail" type="email" autocomplete="email" placeholder="juan@email.com" style="flex:1">
             <button type="button" id="fpSendCode" class="m-next" style="height:46px;border-radius:14px;padding:0 18px;white-space:nowrap;flex-shrink:0">Send reset link</button>
           </div>
+          <span class="field-err" id="fpEmailErr"></span>
+          </div>
         </div>
       </div>
 
@@ -201,6 +203,8 @@
           <div style="display:flex;gap:10px;align-items:flex-end">
             <input id="fpPhone" type="tel" placeholder="09XXXXXXXXX" style="flex:1">
             <button type="button" id="fpSendOtp" class="m-next" style="height:46px;border-radius:14px;padding:0 18px;white-space:nowrap;flex-shrink:0">Send OTP</button>
+          </div>
+          <span class="field-err" id="fpPhoneErr"></span>
           </div>
         </div>
       </div>
@@ -258,6 +262,7 @@
           <button type="button" class="pw-toggle" data-target="fpNewPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
       </div>
+        <span class="field-err" id="fpNewPassErr"></span>
       <div class="field">
         <label for="fpConfirmPass">Confirm new password</label>
         <div class="pw-wrap">
@@ -265,6 +270,7 @@
           <button type="button" class="pw-toggle" data-target="fpConfirmPass"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
       </div>
+        <span class="field-err" id="fpConfirmPassErr"></span>
       <div class="err" id="fpNewPassErr"></div>
       <button type="submit" class="btn-full" style="margin-top:16px">Update Password</button>
     </form>
@@ -418,11 +424,15 @@
         </div>
         <div class="row2">
           <div class="field"><label>First name</label><input id="pfFirst" placeholder="Juan"></div>
+<span class="field-err" id="pfFirstErr"></span>
           <div class="field"><label>Last name</label><input id="pfLast" placeholder="Dela Cruz"></div>
+<span class="field-err" id="pfLastErr"></span>
         </div>
         <div class="field"><label>Precinct number</label><input id="pfPrecinct" placeholder="1234A"></div>
+<span class="field-err" id="pfPrecinctErr"></span>
         <div class="row2">
           <div class="field"><label>Birthday</label><input id="pfBirth" type="date" placeholder="MM/DD/YYYY"></div>
+<span class="field-err" id="pfBirthErr"></span>
           <div class="field"><label>Sex</label>
             <select id="pfSex">
               <option value="">Select</option>
@@ -465,6 +475,10 @@
 <script type="module" src="/Resident/script.js?v=56"></script>
 </body>
 </html>
+
+
+
+
 
 
 
