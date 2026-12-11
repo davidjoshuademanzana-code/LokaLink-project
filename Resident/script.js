@@ -2680,6 +2680,7 @@ $(function () {
 
   // OTP store for password reset
   var fpOtpStore = {};
+  var fpResetEmail = '';
   var fpResetPhone = '';
   var fpLastOtpSent = 0;
   var fpOtpCooldown = 60000; // 60 seconds cooldown
@@ -2954,6 +2955,7 @@ $(function () {
         if (!res.ok) throw new Error(data.error || 'Failed to update password');
         delete fpOtpStore[fpResetPhone];
         fpResetPhone = '';
+        fpResetEmail = '';
         closeOvl();
         toast('Password updated! Please sign in with your new password.', 'success');
       } catch (error) {
@@ -2993,7 +2995,8 @@ $(function () {
       var data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update password');
       delete fpOtpStore[fpResetPhone];
-      fpResetPhone = '';
+        fpResetPhone = '';
+        fpResetEmail = '';
       closeOvl();
       toast('Password updated! Please sign in with your new password.', 'success');
     } catch (error) {
@@ -3210,6 +3213,11 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
+
+
+
+
 
 
 
