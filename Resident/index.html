@@ -125,12 +125,9 @@
       <button class="m-close ovl-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="auth-body">
-      <form class="t-search" id="trackForm">
-        <div class="box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="trRef" placeholder="Enter reference number (e.g., LL-2026-K7M4P2XQ)" autocomplete="off"></div>
-        <button class="m-next" type="submit">Check status</button>
-      </form>
-      <div id="trResult"></div>
+      <div class="field"><label for="trRef">Tracking number</label><input id="trRef" type="text" placeholder="e.g. LL-2026-ABC12345" autocomplete="off"><span class="field-err" id="trErr"></span></div>
+      <button class="btn-full" id="trSearchBtn" type="button">Search</button>
+      <div id="trResult" style="margin-top:20px"></div>
     </div>
   </div>
 </div>
@@ -472,9 +469,27 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-<script type="module" src="/Resident/script.js?v=70&t=20261211211252"></script>
+<script type="module" src="/Resident/script.js?v=101&t=20261211211252"></script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

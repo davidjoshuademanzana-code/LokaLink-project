@@ -3,8 +3,8 @@ import { sendReadyForPickup, sendDisapproved, initEmailJS } from "../emailjs.js"
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 import { doc, getDoc, getDocs, setDoc, collection, query, where, orderBy, limit, onSnapshot, updateDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
-const TEXTBEE_API_KEY = 'txb_qZcDmVE21zOSF3pfjIDfPe35gLcOm2FA';
-const TEXTBEE_DEVICE_ID = '6b0909a7db872db1aeda47ac';
+const TEXTBEE_API_KEY = 'txb_G3ZdnlYl3o1LYHLvZO2s6mQd9T9kOLde';
+const TEXTBEE_DEVICE_ID = '6b1c571464373929b06c8d2d';
 
 async function sendSMS(phone, message) {
   try {
@@ -47,7 +47,7 @@ $(function () {
     { t: 'Released',         d: 'Document released to the resident.',                 next: null }
   ];
 
-  var residents = [], requests = [], loaded = { r: false, u: false }, detailId = null, unsubs = [];
+  var residents = [], requests = [], loaded = { r: false, u: false }, detailId = null, unsubs = [], disapprovalProcessing = new Set();
 
   var serviceNames = ['Barangay Clearance', 'Certificate of Residency', 'Certificate of Indigency',
                       'First Time Job Seeker', 'Certificate of Cohabitation', 'Business Clearance'];
@@ -151,6 +151,7 @@ $(function () {
         $('#adUserEmail').text(u.email || '');
         showApp(true);
         listen();
+        syncDisapprovedToTracking(); // Sync any disapproved requests
       } else {
         // Not an admin — sign out and show error
         await signOut(auth);
@@ -173,8 +174,8 @@ $(function () {
   $('#adLoginForm').on('submit', async function (e) {
     e.preventDefault();
     var form = this, email = $.trim($('#adEmail').val()).toLowerCase(), pass = $('#adPass').val();
-    if (!email) return adErr('Please Enter a Valid Admin email address');
-    if (!/^\S+@\S+\.\S+$/.test(email)) return adErr('Please Enter a Valid Admin email address');
+    if (!email) return adErr('Please enter a valid admin email address.');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return adErr('Please enter a valid admin email address.');
     if (!pass) return adErr('Enter your password.');
     if (!isFirebaseConfigured) return adErr('Firebase is not configured yet.');
     var $btn = $(form).find('[type="submit"]').prop('disabled', true);
@@ -312,7 +313,7 @@ $(function () {
               '</td><td class="muted">' + fmt(r.date) + '</td><td>' + chip(r.stage) + '</td><td class="act">' +
               '<button class="ad-btn ghost" data-view-req="' + r.id + '">View</button> ' +
               (!isInactive && next ? '<button class="ad-btn" data-advance="' + r.id + '">' + next + '</button> ' : '') +
-              (!isInactive && r.stage >= 1 && r.stage <= 2 ? '<button class="ad-btn danger" data-disapprove="' + r.id + '">Disapprove</button>' : '') +
+              (!isInactive && r.stage >= 2 && r.stage <= 4 ? '<button class="ad-btn danger" data-disapprove="' + r.id + '">Disapprove</button>' : '') +
               '</td></tr>';
     });
     $('#adRequests').html(html || '<tr><td colspan="6" class="ad-empty">' +
@@ -568,7 +569,7 @@ $(function () {
       try {
         var batch = writeBatch(db);
         batch.update(doc(db, 'requests', id), { stage: 0, reason: reason, updatedAt: serverTimestamp() });
-        batch.update(doc(db, 'tracking', id), { stage: 0, reason: reason });
+        batch.update(doc(db, 'tracking', id), { service: r.service || '', stage: 0, reason: reason, createdAt: r.date || serverTimestamp() });
         await batch.commit();
         toast(id + ' → Disapproved', 'error');
         try {
@@ -592,7 +593,7 @@ $(function () {
           var userSnap = await getDoc(doc(db, 'users', r.rid));
           var userData = userSnap.exists() ? userSnap.data() : {};
           var email = userData.email || null;
-          if (email) await sendDisapproved({ toEmail: email, toName: res.name, refNumber: id, service: r.service, reason: reason });
+          // REMOVED: Duplicate email send was here
           
           // Send email for disapproved
           if (email && !email.endsWith('@phone.lokalink.com')) {
@@ -901,6 +902,35 @@ $(function () {
     }
   });
 
+
+  // Sync disapproved requests to tracking collection
+  async function syncDisapprovedToTracking() {
+    try {
+      var requestsSnap = await getDocs(query(collection(db, 'requests'), where('stage', '==', 0)));
+      var batch = writeBatch(db);
+      var count = 0;
+      requestsSnap.forEach(function(d) {
+        var data = d.data();
+        batch.set(doc(db, 'tracking', d.id), { 
+          service: data.service || '',
+          stage: 0, 
+          reason: data.reason || '',
+          createdAt: data.createdAt || serverTimestamp()
+        }, { merge: true });
+        count++;
+      });
+      if (count > 0) {
+        await batch.commit();
+        toast('Synced ' + count + ' disapproved request(s) to tracking.', 'success');
+      } else {
+        toast('No disapproved requests to sync.', 'info');
+      }
+    } catch (err) {
+      console.error('Sync failed:', err);
+      toast('Could not sync disapproved requests.', 'error');
+    }
+  }
+
   /* ---------- Request details popup ---------- */
   function openOvl() { $('#adModal').addClass('open').attr('aria-hidden', 'false'); $('body').css('overflow', 'hidden'); }
   function closeOvl() { detailId = null; $('#adModal').removeClass('open').attr('aria-hidden', 'true'); $('body').css('overflow', ''); }
@@ -959,7 +989,7 @@ $(function () {
 
       html += '<div class="ad-detail-foot"><button class="ad-btn ghost" id="adClose">Close</button>' +
         (!isInactive && next ? '<button class="ad-btn" data-advance="' + r.id + '">' + next + '</button>' : '') +
-        (!isInactive && r.stage >= 1 && r.stage <= 2 ? '<button class="ad-btn danger" data-disapprove="' + r.id + '">Disapprove</button>' : '') +
+        (!isInactive && r.stage >= 2 && r.stage <= 4 ? '<button class="ad-btn danger" data-disapprove="' + r.id + '">Disapprove</button>' : '') +
         '</div>';
 
       $('#adMRef').text(r.id);
@@ -992,6 +1022,12 @@ $(function () {
   });
   $(document).on('keydown', function (e) { if (e.key === 'Escape') closeOvl(); });
 });
+
+
+
+
+
+
 
 
 

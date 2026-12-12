@@ -376,3 +376,61 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
 .dialog{transition:transform .1s}
 .chip.info{background:#d9e8fb;color:#1c4d8f}
+
+/* Minimal mobile fix */
+@media screen and (max-width:640px){
+  html, body{width:100%;overflow-x:hidden}
+  .container{padding:0 10px !important}
+  .header{padding:0 10px}
+}
+
+/* Show logout button on mobile */
+@media screen and (max-width:640px){
+  .header .container{padding:0 10px;gap:6px}
+  .btn-my-requests span, .btn-my-profile span, .btn-logout span{display:none}
+  .btn-logout{display:inline-flex}
+}
+
+/* Ensure logout button is visible */
+@media screen and (max-width:640px){
+  .header .container{overflow:visible;white-space:nowrap}
+  
+  .btn-my-requests, .btn-my-profile, .btn-logout, .btn-notifications{
+    padding:4px 6px !important;
+    font-size:10px;
+    height:28px;
+    min-width:28px;
+    flex-shrink:0;
+  }
+  
+  .btn-my-requests svg, .btn-my-profile svg, .btn-logout svg{font-size:14px}
+}
+
+/* Make header scrollable to show all buttons */
+@media screen and (max-width:640px){
+  .header .container{
+    display:flex;
+    gap:4px;
+    overflow-x:auto;
+    overflow-y:hidden;
+    scroll-behavior:smooth;
+    -webkit-overflow-scrolling:touch;
+  }
+  
+  .nav{display:none}
+  .brand{flex-shrink:0}
+  
+  .actions{
+    display:flex;
+    gap:4px;
+    flex-shrink:0;
+    margin-left:auto;
+  }
+  
+  .btn-my-requests, .btn-my-profile, .btn-logout{
+    flex-shrink:0;
+    padding:4px 6px;
+    height:28px;
+    font-size:9px;
+  }
+}

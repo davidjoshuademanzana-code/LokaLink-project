@@ -413,10 +413,10 @@ $(function () {
       myRequestsUnsub = null;
     }
     // Cleanup notifications listener
-    if (notificationsUnsub) {
-      notificationsUnsub();
-      notificationsUnsub = null;
-    }
+    //     if (notificationsUnsub) {
+    //       notificationsUnsub();
+    //       notificationsUnsub = null;
+
     // Cleanup tracking listener
     if (trackingUnsub) {
       trackingUnsub();
@@ -2000,14 +2000,9 @@ $(function () {
       return;
     }
     openOvl('#notificationsModal');
+    markNotificationsAsRead();
     $('#notificationsList').html('<p style="text-align:center;padding:30px;color:var(--muted)">Loading notifications?</p>');
     try {
-      // Clean up previous listener if exists
-      if (notificationsUnsub) {
-        notificationsUnsub();
-        notificationsUnsub = null;
-      }
-      // Set up real-time listener
       notificationsUnsub = onSnapshot(query(
         collection(db, 'notifications'),
         where('userId', '==', user.uid)
@@ -2024,7 +2019,6 @@ $(function () {
       $('#notificationsList').html('<p style="text-align:center;padding:30px;color:#b42318">Could not load notifications. Please try again.</p>');
     }
   }
-
   function renderNotifications(notifs) {
     try {
 
@@ -2213,6 +2207,7 @@ $(function () {
       return;
     }
     openOvl('#myRequestsModal');
+    $('#reqBadge').prop('hidden', true); // Clear My Requests badge when viewing
     $('#myRequestsList').html('<p style="text-align:center;padding:30px;color:var(--muted)">Loading your requests?</p>');
     try {
       // Clean up previous listener if exists
@@ -2465,6 +2460,7 @@ $(function () {
   }
   $('#trackForm').on('submit', function (e) { e.preventDefault(); checkStatus(); });
 
+  $('#trSearchBtn').on('click', function() { var ref = $.trim($('#trRef').val()).toUpperCase(); $('#trErr').text('').hide(); if (!ref) { $('#trErr').text('Please enter a tracking number.').show(); return; } setupTrackingListener(ref); });
   /* ---------- Firebase Authentication, resident profile, logout, forgot password ---------- */
   var user = null;
 
@@ -2542,24 +2538,24 @@ $(function () {
     }
 
     // Set up real-time notification listener
+    console.log('firebaseUser.uid for listener:', firebaseUser.uid);
     setupNotificationListener(firebaseUser.uid);
   }
 
   function setupNotificationListener(userId) {
-    // Clean up previous listener if exists
-    if (notificationsUnsub) {
+        if (notificationsUnsub) {
       notificationsUnsub();
       notificationsUnsub = null;
     }
 
-    notificationsUnsub = onSnapshot(query(
+        notificationsUnsub = onSnapshot(query(
       collection(db, 'notifications'),
       where('userId', '==', userId)
     ), function(snap) {
       var unreadCount = 0;
       var newNotification = null;
 
-      snap.forEach(function(d) {
+            snap.forEach(function(d) {
         var data = d.data();
         if (!data.read) {
           unreadCount++;
@@ -3357,6 +3353,10 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
+
+
+
 
 
 
