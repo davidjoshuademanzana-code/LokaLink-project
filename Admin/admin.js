@@ -16,7 +16,7 @@ async function sendSMS(phone, message) {
     var res = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': TEXTBEE_API_KEY },
-      body: JSON.stringify({ recipients: [formatted], message: message, deviceId: TEXTBEE_DEVICE_ID })
+      body: JSON.stringify({ recipients: [formatted], message: message })
     });
     if (!res.ok) console.error('SMS send failed:', await res.json());
     else console.log('SMS sent to', formatted);

@@ -928,8 +928,8 @@ $(function () {
     else fieldErr('pfAddressErr', '');
   });
 
-  const TEXTBEE_API_KEY = 'txb_qZcDmVE21zOSF3pfjIDfPe35gLcOm2FA';
-  const TEXTBEE_DEVICE_ID = '6b0909a7db872db1aeda47ac';
+  const TEXTBEE_API_KEY = 'txb_G3ZdnlYl3o1LYHLvZO2s6mQd9T9kOLde';
+  const TEXTBEE_DEVICE_ID = '6b1c571464373929b06c8d2d';
   const otpStore = {};
   var phoneVerified = false;
   var rgFormData = {};
@@ -1019,13 +1019,18 @@ $(function () {
       if (formatted.startsWith('09')) formatted = '+63' + formatted.slice(1);
       else if (formatted.startsWith('9') && formatted.length === 10) formatted = '+63' + formatted;
 
+      console.log('TextBee API call - Phone:', formatted);
       var res = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': TEXTBEE_API_KEY },
-        body: JSON.stringify({ recipients: [formatted], message: message, deviceId: TEXTBEE_DEVICE_ID })
+        body: JSON.stringify({ recipients: [formatted], message: message })
       });
-      if (!res.ok) console.error('SMS send failed:', await res.json());
-      else console.log('SMS sent to', formatted);
+      if (!res.ok) {
+        var errorData = await res.json();
+        console.error('SMS send failed - Status:', res.status, 'Error:', errorData);
+      } else {
+        console.log('SMS sent to', formatted);
+      }
     } catch(e) {
       console.error('SMS error:', e);
     }
@@ -1201,8 +1206,39 @@ $(function () {
     try {
       // Simple masterlist check using compound query
       console.log('Starting masterlist check for:', { first: f.first.toUpperCase(), last: f.last.toUpperCase(), precinct: f.precinct.toUpperCase() });
-      // Masterlist check removed - open registration to all locations
-      console.log('Open registration - no masterlist check required');
+      // Check masterlist for valid resident
+      console.log('Checking masterlist for:', { first: f.first.toUpperCase(), last: f.last.toUpperCase(), precinct: f.precinct.toUpperCase() });
+      var masterSnap = await getDocs(query(collection(db,'masterlist'), where('firstName','==',f.first.toUpperCase()), where('lastName','==',f.last.toUpperCase())));
+      if (masterSnap.empty) {
+        fieldErr('rgPrecinctErr', 'Your name is not found in our resident database. Please verify your information.');
+        $btn.prop('disabled', false).text('Continue');
+        scrollToFirstErr('#rgPage1');
+        return;
+      }
+      
+      // Check if precinct matches
+      var precinctMatch = false;
+      masterSnap.forEach(function(doc) {
+        if (doc.data().precinct === f.precinct.toUpperCase()) {
+          precinctMatch = true;
+        }
+      });
+      if (!precinctMatch) {
+        fieldErr('rgPrecinctErr', 'The precinct number does not match our records for your name.');
+        $btn.prop('disabled', false).text('Continue');
+        scrollToFirstErr('#rgPage1');
+        return;
+      }
+      
+      // Check for duplicate registration
+      var fullName = f.first.trim() + ' ' + f.last.trim();
+      var dupSnap = await getDocs(query(collection(db,'users'), where('fullName','==',fullName), where('precinct','==',f.precinct)));
+      if (!dupSnap.empty) {
+        fieldErr('rgPrecinctErr', 'A resident with this name and precinct number is already registered.');
+        $btn.prop('disabled', false).text('Continue');
+        scrollToFirstErr('#rgPage1');
+        return;
+      }
       $('#rgFirst, #rgLast, #rgPrecinct').removeClass('error');
 
       // Check duplicate - simple Firestore check
@@ -1338,6 +1374,7 @@ $(function () {
           phoneToSend = '+63' + phoneToSend.substring(1);
         }
 
+        console.log('Registration OTP - TextBee API call - Phone:', phoneToSend);
         var res = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
           method: 'POST',
           headers: {
@@ -1346,13 +1383,12 @@ $(function () {
           },
           body: JSON.stringify({
             recipients: [phoneToSend],
-            message: 'Your LokaLink verification code is: ' + generatedOtp + '. Valid for 10 minutes.',
-            deviceId: TEXTBEE_DEVICE_ID
+            message: 'Your LokaLink verification code is: ' + generatedOtp + '. Valid for 10 minutes.'
           })
         });
         if (!res.ok) {
           var errorData = await res.json();
-          console.error('TextBee error:', errorData);
+          console.error('Registration OTP TextBee error - Status:', res.status, 'Error:', errorData);
           throw new Error(errorData.message || errorData.error || 'Failed to send OTP');
         }
         $('#rgOtpDesc').text('We sent a 6-digit code to ' + f.phone + '. Enter it below.');
@@ -1527,8 +1563,7 @@ $(function () {
         headers: { 'Content-Type': 'application/json', 'x-api-key': TEXTBEE_API_KEY },
         body: JSON.stringify({
           recipients: [phoneToSend],
-          message: 'Your LokaLink verification code is: ' + newOtp + '. Valid for 10 minutes.',
-          deviceId: TEXTBEE_DEVICE_ID
+          message: 'Your LokaLink verification code is: ' + newOtp + '. Valid for 10 minutes.'
         })
       });
       if (!res.ok) {
@@ -2607,7 +2642,16 @@ $(function () {
           // Don't sign out yet - profile might still be syncing
           console.log('Profile not found yet, retrying in 1s');
           setTimeout(function() {
-            if (auth.currentUser) auth.currentUser.reload();
+            if (auth.currentUser) {
+              auth.currentUser.reload().catch(function(e) {
+                if (e.code === 'auth/user-token-expired') {
+                  console.log('Token expired, signing out');
+                  signOut(auth).catch(function() {});
+                } else {
+                  console.error('Reload error:', e);
+                }
+              });
+            }
           }, 1000);
         } else {
           // For other errors, try to load profile anyway
@@ -2850,6 +2894,7 @@ $(function () {
   // Send OTP for password reset via phone
   $('#fpSendOtp').off('click').on('click', async function () {
     console.log('=== Send OTP Clicked ===');
+    var $btn = $(this).prop('disabled', true).text('Sending OTP...');
     var phone = $.trim($('#fpPhone').val());
     $('#fpErr').text('');
     $('#fpPhone').removeClass('error');
@@ -2859,6 +2904,7 @@ $(function () {
     if (!phone || !/^09\d{9}$/.test(phone.replace(/-/g, ""))) {
       $('#fpErr').text('Enter a valid phone number.').attr('style', 'color: #b42318 !important;');
       $('#fpPhone').addClass('error');
+      $btn.prop('disabled', false).text('Send OTP');
       return;
     }
 
@@ -2867,10 +2913,12 @@ $(function () {
     if (fpState.resendUnlockAt && Date.now() < fpState.resendUnlockAt) {
       var secs = Math.ceil((fpState.resendUnlockAt - Date.now()) / 1000);
       $('#fpErr').text('Please wait ' + secs + ' seconds before requesting another OTP.').attr('style', 'color: #b42318 !important;');
+      $btn.prop('disabled', false).text('Send OTP');
       return;
     }
     if ((fpState.resendCount || 0) >= OTP_MAX_RESENDS) {
       $('#fpErr').text('Maximum OTP request limit reached. Please try again later.').attr('style', 'color: #b42318 !important;');
+      $btn.prop('disabled', false).text('Send OTP');
       return;
     }
 
@@ -2886,7 +2934,7 @@ $(function () {
       }
       console.log('Phone to send:', phoneToSend);
 
-      // Send OTP via TextBee
+      // Send OTP via TextBee (without deviceId - will use default/enabled device)
       var res = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
         method: 'POST',
         headers: {
@@ -2895,8 +2943,7 @@ $(function () {
         },
         body: JSON.stringify({
           recipients: [phoneToSend],
-          message: 'Your LokaLink password reset code is: ' + generatedOtp + '. Valid for 10 minutes.',
-          deviceId: TEXTBEE_DEVICE_ID
+          message: 'Your LokaLink password reset code is: ' + generatedOtp + '. Valid for 10 minutes.'
         })
       });
 
@@ -3079,6 +3126,30 @@ $(function () {
       var $btn = $(this).find('[type="submit"]').prop('disabled', true).text('Updating...');
       var fpResetIdentifier2 = window.fpResetEmail || fpResetPhone;
       var isEmailReset2 = !!window.fpResetEmail;
+      // Extract phone number from loginEmail if phone field is empty
+      var phoneToSend = fpResetPhone || '';
+      if (!isEmailReset2 && !phoneToSend) {
+        // Try to get phone from user document
+        try {
+          var userDoc = await getDoc(doc(db, "users", window.fpResetUid));
+          if (userDoc.exists()) {
+            var userData = userDoc.data();
+            if (userData.phone && userData.phone.trim() !== '') {
+              phoneToSend = userData.phone;
+            } else if (userData.loginEmail && userData.loginEmail.includes('@phone.lokalink.com')) {
+              // Extract phone number from loginEmail (e.g., 9947117659@phone.lokalink.com -> 09947117659)
+              var phoneFromEmail = userData.loginEmail.split('@')[0];
+              if (phoneFromEmail.length === 10) {
+                phoneToSend = '0' + phoneFromEmail;
+              } else {
+                phoneToSend = phoneFromEmail;
+              }
+            }
+          }
+        } catch(e) {
+          console.error('Error getting user document:', e);
+        }
+      }
       try {
         var res = await fetch('https://lokalink-sms-api.vercel.app/api/reset-password', {
           method: 'POST',
@@ -3122,6 +3193,30 @@ $(function () {
     var $btn = $(this).find('[type="submit"]').prop('disabled', true).text('Updating...');
     var fpResetIdentifier3 = window.fpResetEmail || fpResetPhone;
     var isEmailReset3 = !!window.fpResetEmail;
+    // Extract phone number from loginEmail if phone field is empty
+    var phoneToSend = fpResetPhone || '';
+    if (!isEmailReset3 && !phoneToSend) {
+      // Try to get phone from user document
+      try {
+        var userDoc = await getDoc(doc(db, "users", window.fpResetUid));
+        if (userDoc.exists()) {
+          var userData = userDoc.data();
+          if (userData.phone && userData.phone.trim() !== '') {
+            phoneToSend = userData.phone;
+          } else if (userData.loginEmail && userData.loginEmail.includes('@phone.lokalink.com')) {
+            // Extract phone number from loginEmail (e.g., 9947117659@phone.lokalink.com -> 09947117659)
+            var phoneFromEmail = userData.loginEmail.split('@')[0];
+            if (phoneFromEmail.length === 10) {
+              phoneToSend = '0' + phoneFromEmail;
+            } else {
+              phoneToSend = phoneFromEmail;
+            }
+          }
+        }
+      } catch(e) {
+        console.error('Error getting user document:', e);
+      }
+    }
     try {
       var res = await fetch('https://lokalink-sms-api.vercel.app/api/reset-password', {
         method: 'POST',
@@ -3197,7 +3292,7 @@ $(function () {
         var res = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-api-key': TEXTBEE_API_KEY },
-          body: JSON.stringify({ recipients: [phoneToSend], message: 'Your LokaLink password reset code is: ' + generatedOtp + '. Valid for 10 minutes.', deviceId: TEXTBEE_DEVICE_ID })
+          body: JSON.stringify({ recipients: [phoneToSend], message: 'Your LokaLink password reset code is: ' + generatedOtp + '. Valid for 10 minutes.' })
         });
         if (!res.ok) { var err = await res.json(); throw new Error(err.message || 'Failed to resend OTP'); }
         fpOtpStore[fpResetIdentifier] = { otp: generatedOtp, expires: Date.now() + 10 * 60 * 1000 };
@@ -3353,6 +3448,12 @@ $(function () {
   $(window).on('scroll', onScroll);
   onScroll();
 });
+
+
+
+
+
+
 
 
 

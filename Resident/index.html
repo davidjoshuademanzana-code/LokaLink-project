@@ -185,25 +185,19 @@
       <div id="fpEmailSection" style="display:none">
         <div class="field">
           <label for="fpEmail">Email address</label>
-          <div style="display:flex;gap:10px;align-items:flex-end">
-            <input id="fpEmail" type="email" autocomplete="email" placeholder="juan@email.com" style="flex:1">
-            <button type="button" id="fpSendCode" class="m-next" style="height:46px;border-radius:14px;padding:0 18px;white-space:nowrap;flex-shrink:0">Send reset link</button>
-          </div>
+          <input id="fpEmail" type="email" autocomplete="email" placeholder="juan@email.com" style="width:100%">
           <span class="field-err" id="fpEmailErr"></span>
-          </div>
         </div>
+        <button type="button" id="fpSendCode" class="m-next" style="width:100%;margin-top:12px;justify-content:center">Send reset link</button>
       </div>
 
       <div id="fpPhoneSection">
         <div class="field">
           <label for="fpPhone">Mobile number</label>
-          <div style="display:flex;gap:10px;align-items:flex-end">
-            <input id="fpPhone" type="tel" placeholder="09XXXXXXXXX" style="flex:1">
-            <button type="button" id="fpSendOtp" class="m-next" style="height:46px;border-radius:14px;padding:0 18px;white-space:nowrap;flex-shrink:0">Send OTP</button>
-          </div>
+          <input id="fpPhone" type="tel" placeholder="09XXXXXXXXX" style="width:100%">
           <span class="field-err" id="fpPhoneErr"></span>
-          </div>
         </div>
+        <button type="button" id="fpSendOtp" class="m-next" style="width:100%;margin-top:12px;justify-content:center">Send OTP</button>
       </div>
 
       <div class="err" id="fpErr"></div>
@@ -472,6 +466,8 @@
 <script type="module" src="/Resident/script.js?v=101&t=20261211211252"></script>
 </body>
 </html>
+
+
 
 
 
